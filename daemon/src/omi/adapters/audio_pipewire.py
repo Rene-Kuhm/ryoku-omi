@@ -90,7 +90,7 @@ class StreamingSileroVAD:
             {"input": inp, "h": self._h, "c": self._c},
         )
         self._context = samples[-self.CONTEXT_SAMPLES :].copy()
-        return float(out[0, 0])
+        return float(np.asarray(out).reshape(-1)[0])
 
 
 class PipeWireAudioCapture:

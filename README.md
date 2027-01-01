@@ -17,13 +17,14 @@ Decoupled local Spanish voice assistant for **Arch + Hyprland (Ryoku) + Quickshe
 
 ## Usage
 
+- **Hands-free (no button needed):** Enabled by default (`Omi: Auto`). Say **"Omi, cambia al escritorio 2"**, **"Omi, pausa la musica"**, **"Omi, baja el volumen"**, or **"Omi, revisa los tests"** in one breath. After answering, Omi stays in a 6-second follow-up window so you can keep talking naturally.
 - **Toggle overlay:** `Super + Alt + D` (runs `ryoku-shell plugin omi`; `Super + D` is Ryoku's default Maximize bind).
 - **CLI control:**
   - `omi-ctl status`
   - `omi-ctl toggle | listen | stop | cancel`
   - `omi-ctl send "revisa los tests"`
   - `omi-ctl sessions` / `omi-ctl set-session <id|auto>`
-  - `omi-ctl set-mode rpc|new_tab` / `omi-ctl set-speak on|off`
+  - `omi-ctl set-mode rpc|new_tab` / `omi-ctl set-speak on|off` / `omi-ctl set-hands-free on|off`
 - **Service management:**
   - `systemctl --user status ryoku-omi.service`
   - `journalctl --user -u ryoku-omi.service -f`
