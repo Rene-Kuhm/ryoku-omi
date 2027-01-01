@@ -30,6 +30,7 @@ async def test_ipc_status_send_and_event_stream(tmp_path: Path) -> None:
         tools=FakeTools(None),
         sink=bus,
         speak_replies=False,
+        hands_free=False,
     )
     server = UnixIPCServer(socket_path=sock_path, orchestrator=orch, bus=bus)
     await server.start()

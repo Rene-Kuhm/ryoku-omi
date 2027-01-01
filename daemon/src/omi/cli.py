@@ -26,7 +26,8 @@ async def _run_daemon(cfg: OmiConfig) -> None:
     orchestrator = OmiOrchestrator(
         audio_capture=PipeWireAudioCapture(
             sample_rate=cfg.sample_rate,
-            silence_threshold=cfg.silence_threshold,
+            speech_threshold=cfg.vad_speech_threshold,
+            silence_threshold=cfg.vad_silence_threshold,
             silence_duration_s=cfg.silence_duration_s,
             max_record_s=cfg.max_record_s,
             max_wait_for_speech_s=cfg.max_wait_for_speech_s,
@@ -46,6 +47,8 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         brain_mode=cfg.brain_mode,
         session_id=cfg.session_id,
         speak_replies=cfg.speak_replies,
+        hands_free=cfg.hands_free,
+        follow_up_s=cfg.follow_up_s,
     )
     server = UnixIPCServer(
         socket_path=cfg.socket_path,
@@ -55,6 +58,14 @@ async def _run_daemon(cfg: OmiConfig) -> None:
     await server.start()
     await orchestrator.refresh_sessions()
 
+    # Pre-warm STT & TTS models so turn 1 has zero cold-load latency, then start standby.
+    async def _boot() -> None:
+        await orchestrator.warmup()
+        if cfg.hands_free:
+            await orchestrator.start_background_standby()
+
+    boot_task = asyncio.create_task(_boot())
+
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -63,7 +74,8 @@ async def _run_daemon(cfg: OmiConfig) -> None:
     try:
         await stop_event.wait()
     finally:
-        await orchestrator.cancel()
+        boot_task.cancel()
+        await orchestrator.shutdown()
         await server.close()
 
 
@@ -131,6 +143,9 @@ def main_ctl() -> None:
     speak_p = sub.add_parser("set-speak")
     speak_p.add_argument("enabled", choices=["on", "off"])
 
+    hf_p = sub.add_parser("set-hands-free")
+    hf_p.add_argument("enabled", choices=["on", "off"])
+
     args = parser.parse_args()
     cfg = OmiConfig.load()
     sock_path = args.socket or cfg.socket_path
@@ -146,5 +161,7 @@ def main_ctl() -> None:
         sys.exit(_send_ipc(sock_path, {"cmd": "set_mode", "mode": args.mode}))
     if args.command == "set-speak":
         sys.exit(_send_ipc(sock_path, {"cmd": "set_speak", "enabled": args.enabled == "on"}))
+    if args.command == "set-hands-free":
+        sys.exit(_send_ipc(sock_path, {"cmd": "set_hands_free", "enabled": args.enabled == "on"}))
 
     sys.exit(_send_ipc(sock_path, {"cmd": args.command}))

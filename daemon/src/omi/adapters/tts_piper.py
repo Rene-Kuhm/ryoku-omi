@@ -12,12 +12,15 @@ log = logging.getLogger(__name__)
 
 
 class PiperTTS:
-    """Lazy-loading Piper TTS adapter returning in-memory WAV bytes."""
+    """Pre-warmable Piper TTS adapter returning in-memory WAV bytes."""
 
     def __init__(self, *, model_path: Path) -> None:
         self._model_path = model_path
         self._voice = None
         self._load_lock = asyncio.Lock()
+
+    async def warmup(self) -> None:
+        await self._ensure_voice()
 
     async def _ensure_voice(self):
         if self._voice is not None:

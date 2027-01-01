@@ -31,7 +31,7 @@ class SessionInfo:
 class TranscriptEntry:
     role: str  # "user" | "assistant" | "system"
     text: str
-    source: str = "voice"  # "voice" | "text" | "tool" | "brain"
+    source: str = "voice"  # "voice" | "wake" | "text" | "tool" | "brain"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -39,7 +39,7 @@ class TranscriptEntry:
 
 @dataclass(slots=True)
 class DesktopAction:
-    kind: str  # "workspace" | "volume_delta" | "volume_set" | "mute_toggle" | "mute_set" | "fullscreen" | "close_window" | "launch_app" | "open_gentle_shell"
+    kind: str
     argument: str = ""
     confirmation_text: str = ""
 
@@ -63,6 +63,9 @@ class DaemonSnapshot:
     brain_mode: str = "rpc"
     selected_session_id: str | None = None
     speak_replies: bool = True
+    hands_free: bool = True
+    follow_up_active: bool = False
+    ready: bool = False
     sessions: list[SessionInfo] = field(default_factory=list)
     history: list[TranscriptEntry] = field(default_factory=list)
 
@@ -77,6 +80,9 @@ class DaemonSnapshot:
             "brain_mode": self.brain_mode,
             "selected_session_id": self.selected_session_id,
             "speak_replies": self.speak_replies,
+            "hands_free": self.hands_free,
+            "follow_up_active": self.follow_up_active,
+            "ready": self.ready,
             "sessions": [s.to_dict() for s in self.sessions],
             "history": [h.to_dict() for h in self.history[-12:]],
         }

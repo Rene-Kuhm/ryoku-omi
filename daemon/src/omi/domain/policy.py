@@ -31,7 +31,7 @@ SPANISH_NUMBERS: dict[str, int] = {
     "decimo": 10,
 }
 
-# Explicit allowlist mapping spoken app names -> executable argv[0]
+# Explicit allowlist mapping spoken app names -> executable command string (executed with shell=False)
 APP_ALLOWLIST: dict[str, tuple[str, str]] = {
     "chrome": ("google-chrome-stable", "Google Chrome"),
     "google chrome": ("google-chrome-stable", "Google Chrome"),
@@ -51,24 +51,38 @@ APP_ALLOWLIST: dict[str, tuple[str, str]] = {
     "gentleshell": ("gentle-shell-gpui", "Gentle Shell"),
 }
 
-_WORKSPACE_RE = re.compile(
-    r"\b(?:cambia|cambiar|pasa|pasar|ir|ve|anda|mover|muevete)\s+(?:(?:al?|el)\s+)?(?:workspace|escritorio|espacio)\s+(\w+)\b"
+_WORKSPACE_NEXT_RE = re.compile(
+    r"\b(?:siguiente|proximo)\s+(?:workspace|escritorio|espacio)\b|\b(?:workspace|escritorio|espacio)\s+(?:siguiente|proximo)\b"
 )
-_WORKSPACE_SHORT_RE = re.compile(r"^(?:workspace|escritorio)\s+(\w+)$")
+_WORKSPACE_PREV_RE = re.compile(
+    r"\b(?:anterior)\s+(?:workspace|escritorio|espacio)\b|\b(?:workspace|escritorio|espacio)\s+(?:anterior)\b"
+)
+_WORKSPACE_RE = re.compile(
+    r"\b(?:cambia|cambiar|pasa|pasar|ir|ve|anda|mover|muevete|pon|pone|poner)\s+(?:(?:al?|el)\s+)?(?:workspace|escritorio|espacio)\s+(\w+)\b"
+)
+_WORKSPACE_SHORT_RE = re.compile(r"^(?:workspace|escritorio|espacio)\s+(\w+)$")
 _VOL_SET_RE = re.compile(r"\bvolumen\s+(?:al?\s+|en\s+)?(\d{1,3})\s*(?:por\s*ciento|%)?\b")
 _VOL_UP_RE = re.compile(r"\b(?:sube|subi|subir|aumenta|aumentar|mas)\s+(?:el\s+)?volumen\b")
 _VOL_DOWN_RE = re.compile(r"\b(?:baja|bajar|reduce|reducir|menos)\s+(?:el\s+)?volumen\b")
+_MIC_MUTE_OFF_RE = re.compile(r"\b(?:activa|activar|desmutea|desmutear|prende|prender)\s+(?:el\s+)?microfono\b")
+_MIC_MUTE_ON_RE = re.compile(r"\b(?:silencia|silenciar|mutea|mutear|apaga|apagar)\s+(?:el\s+)?microfono\b")
 _MUTE_ON_RE = re.compile(r"\b(?:silencia|silenciar|mutea|mutear|quita\s+el\s+sonido|sin\s+sonido)\b")
 _MUTE_OFF_RE = re.compile(
     r"\b(?:quita\s+el\s+silencio|saca\s+el\s+silencio|desmutea|desmutear|activa\s+el\s+sonido|reactiva\s+el\s+sonido)\b"
 )
+_MEDIA_TOGGLE_RE = re.compile(
+    r"\b(?:pausa|pausar|reproduce|reproducir|pon\s+pausa|pone\s+pausa|play|reanuda|reanudar)\b(?:\s+(?:la\s+)?(?:musica|video|cancion|audio))?"
+)
+_MEDIA_NEXT_RE = re.compile(r"\b(?:siguiente\s+(?:cancion|tema|pista|video)|cambia\s+de\s+cancion|pasa\s+la\s+cancion)\b")
+_MEDIA_PREV_RE = re.compile(r"\b(?:cancion\s+anterior|tema\s+anterior|pista\s+anterior|anterior\s+cancion)\b")
 _FULLSCREEN_RE = re.compile(r"\b(?:pantalla\s+completa|fullscreen)\b")
+_FLOAT_RE = re.compile(r"\b(?:ventana\s+flotante|haz\s+flotante|pone\s+flotante)\b")
 _CLOSE_WIN_RE = re.compile(r"\b(?:cierra|cerra|cerrar)\s+(?:esta\s+|la\s+)?ventana\b")
 _LAUNCH_RE = re.compile(r"^(?:abre|abri|abrir|lanza|lanzar|inicia|iniciar)\s+(.+)$")
 
 
 def normalize_utterance(text: str) -> str:
-    """Lowercase, strip diacritics and trailing punctuation for deterministic matching."""
+    """Lowercase, strip diacritics and punctuation for deterministic matching."""
     decomposed = unicodedata.normalize("NFD", text.lower())
     without_accents = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     cleaned = re.sub(r"[^\w\s%]", " ", without_accents)
@@ -95,13 +109,27 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
     if len(norm.split()) > 10:
         return None
 
+    if _WORKSPACE_NEXT_RE.search(norm):
+        return DesktopAction(
+            kind="workspace",
+            argument="e+1",
+            confirmation_text="Espacio siguiente.",
+        )
+
+    if _WORKSPACE_PREV_RE.search(norm):
+        return DesktopAction(
+            kind="workspace",
+            argument="e-1",
+            confirmation_text="Espacio anterior.",
+        )
+
     if m := (_WORKSPACE_RE.search(norm) or _WORKSPACE_SHORT_RE.match(norm)):
         ws = _parse_workspace_number(m.group(1))
         if ws is not None:
             return DesktopAction(
                 kind="workspace",
                 argument=str(ws),
-                confirmation_text=f"Cambiando al espacio {ws}.",
+                confirmation_text=f"Espacio {ws}.",
             )
         return None
 
@@ -110,50 +138,44 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
         return DesktopAction(
             kind="volume_set",
             argument=str(pct),
-            confirmation_text=f"Volumen ajustado al {pct} por ciento.",
+            confirmation_text=f"Volumen al {pct} por ciento.",
         )
+
+    if _MIC_MUTE_OFF_RE.search(norm):
+        return DesktopAction(kind="mic_mute_set", argument="0", confirmation_text="Microfono activado.")
+
+    if _MIC_MUTE_ON_RE.search(norm):
+        return DesktopAction(kind="mic_mute_set", argument="1", confirmation_text="Microfono silenciado.")
 
     if _MUTE_OFF_RE.search(norm):
-        return DesktopAction(
-            kind="mute_set",
-            argument="0",
-            confirmation_text="Sonido activado.",
-        )
+        return DesktopAction(kind="mute_set", argument="0", confirmation_text="Sonido activado.")
 
     if _MUTE_ON_RE.search(norm):
-        return DesktopAction(
-            kind="mute_set",
-            argument="1",
-            confirmation_text="Audio silenciado.",
-        )
+        return DesktopAction(kind="mute_set", argument="1", confirmation_text="Audio silenciado.")
 
     if _VOL_UP_RE.search(norm):
-        return DesktopAction(
-            kind="volume_delta",
-            argument="5%+",
-            confirmation_text="Subiendo el volumen.",
-        )
+        return DesktopAction(kind="volume_delta", argument="5%+", confirmation_text="Volumen arriba.")
 
     if _VOL_DOWN_RE.search(norm):
-        return DesktopAction(
-            kind="volume_delta",
-            argument="5%-",
-            confirmation_text="Bajando el volumen.",
-        )
+        return DesktopAction(kind="volume_delta", argument="5%-", confirmation_text="Volumen abajo.")
+
+    if _MEDIA_NEXT_RE.search(norm):
+        return DesktopAction(kind="media", argument="next", confirmation_text="Siguiente pista.")
+
+    if _MEDIA_PREV_RE.search(norm):
+        return DesktopAction(kind="media", argument="previous", confirmation_text="Pista anterior.")
+
+    if _MEDIA_TOGGLE_RE.fullmatch(norm):
+        return DesktopAction(kind="media", argument="play-pause", confirmation_text="Listo.")
 
     if _FULLSCREEN_RE.search(norm):
-        return DesktopAction(
-            kind="fullscreen",
-            argument="0",
-            confirmation_text="Alternando pantalla completa.",
-        )
+        return DesktopAction(kind="fullscreen", argument="0", confirmation_text="Pantalla completa.")
+
+    if _FLOAT_RE.search(norm):
+        return DesktopAction(kind="toggle_floating", argument="", confirmation_text="Ventana flotante.")
 
     if _CLOSE_WIN_RE.search(norm):
-        return DesktopAction(
-            kind="close_window",
-            argument="",
-            confirmation_text="Cerrando la ventana activa.",
-        )
+        return DesktopAction(kind="close_window", argument="", confirmation_text="Ventana cerrada.")
 
     if m := _LAUNCH_RE.match(norm):
         target = re.sub(r"^(?:el|la|los|las)\s+", "", m.group(1).strip())

@@ -19,6 +19,7 @@ class AudioCapturePort(Protocol):
         on_level: LevelCallback,
         stop_event: asyncio.Event,
         cancel_event: asyncio.Event,
+        max_wait_s: float | None = None,
     ) -> bytes:
         """Capture 16kHz mono signed-16-bit PCM audio until VAD silence or stop."""
         ...
@@ -29,14 +30,26 @@ class AudioPlaybackPort(Protocol):
         """Play WAV audio bytes; abort promptly if cancel_event is set."""
         ...
 
+    async def play_chime(self, kind: str, *, cancel_event: asyncio.Event | None = None) -> None:
+        """Play a short tactile audio cue ('listen', 'ack', 'cancel')."""
+        ...
+
 
 class STTPort(Protocol):
+    async def warmup(self) -> None:
+        """Pre-load STT model into memory to eliminate cold-start latency."""
+        ...
+
     async def transcribe(self, pcm_16k_mono: bytes, *, language: str = "es") -> str:
         """Convert 16kHz mono PCM int16 bytes into text."""
         ...
 
 
 class TTSPort(Protocol):
+    async def warmup(self) -> None:
+        """Pre-load TTS model into memory to eliminate cold-start latency."""
+        ...
+
     async def synthesize(self, text: str) -> bytes:
         """Synthesize spoken text into WAV bytes."""
         ...

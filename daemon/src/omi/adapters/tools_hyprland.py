@@ -1,4 +1,4 @@
-"""Safe Hyprland and WirePlumber desktop tools adapter."""
+"""Safe Hyprland, WirePlumber, and MPRIS media desktop tools adapter."""
 
 from __future__ import annotations
 
@@ -21,8 +21,14 @@ def build_command_for_action(action: DesktopAction) -> list[str] | None:
         return ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{action.argument}%"]
     if action.kind == "mute_set":
         return ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", action.argument]
+    if action.kind == "mic_mute_set":
+        return ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", action.argument]
+    if action.kind == "media":
+        return ["playerctl", action.argument]
     if action.kind == "fullscreen":
         return ["hyprctl", "dispatch", "fullscreen", "0"]
+    if action.kind == "toggle_floating":
+        return ["hyprctl", "dispatch", "togglefloating"]
     if action.kind == "close_window":
         return ["hyprctl", "dispatch", "killactive"]
     if action.kind == "launch_app":
@@ -31,7 +37,7 @@ def build_command_for_action(action: DesktopAction) -> list[str] | None:
 
 
 class HyprlandDesktopTools:
-    """Executes policy-approved Hyprland and PipeWire actions without a shell."""
+    """Executes policy-approved Hyprland, PipeWire, and playerctl actions without a shell."""
 
     async def try_execute(self, utterance: str) -> ToolResult | None:
         action = parse_desktop_action(utterance)

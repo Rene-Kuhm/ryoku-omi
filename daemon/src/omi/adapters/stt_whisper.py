@@ -10,9 +10,11 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
+_SPANISH_INITIAL_PROMPT = "Omi, asistente de voz en español. Workspace, volumen, Gentle Shell."
+
 
 class FasterWhisperSTT:
-    """Lazy-loading CPU int8 Faster-Whisper adapter."""
+    """Pre-warmable CPU int8 Faster-Whisper adapter tuned for low-latency Spanish."""
 
     def __init__(
         self,
@@ -28,6 +30,9 @@ class FasterWhisperSTT:
         self._cache_dir = cache_dir
         self._model = None
         self._load_lock = asyncio.Lock()
+
+    async def warmup(self) -> None:
+        await self._ensure_model()
 
     async def _ensure_model(self):
         if self._model is not None:
@@ -48,13 +53,24 @@ class FasterWhisperSTT:
                     self._compute_type,
                     self._cpu_threads,
                 )
-                return WhisperModel(
-                    self._model_size,
-                    device="cpu",
-                    compute_type=self._compute_type,
-                    cpu_threads=self._cpu_threads,
-                    download_root=download_root,
-                )
+                try:
+                    return WhisperModel(
+                        self._model_size,
+                        device="cpu",
+                        compute_type=self._compute_type,
+                        cpu_threads=self._cpu_threads,
+                        download_root=download_root,
+                        local_files_only=True,
+                    )
+                except Exception:
+                    return WhisperModel(
+                        self._model_size,
+                        device="cpu",
+                        compute_type=self._compute_type,
+                        cpu_threads=self._cpu_threads,
+                        download_root=download_root,
+                        local_files_only=False,
+                    )
 
             self._model = await asyncio.to_thread(_load)
             return self._model
@@ -73,8 +89,10 @@ class FasterWhisperSTT:
             segments, _info = model.transcribe(
                 audio,
                 language=language,
-                vad_filter=True,
+                vad_filter=False,
                 beam_size=1,
+                condition_on_previous_text=False,
+                initial_prompt=_SPANISH_INITIAL_PROMPT if language == "es" else None,
             )
             return " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
 

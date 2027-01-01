@@ -1,6 +1,16 @@
 """Unit tests for markdown-to-speech sanitization."""
 
-from omi.domain.speech_text import sanitize_for_speech
+from omi.domain.speech_text import SentenceBuffer, sanitize_for_speech
+
+
+def test_sentence_buffer_streams_prose_and_skips_split_code_fences() -> None:
+    buf = SentenceBuffer(min_chars=10)
+    assert buf.push("Primera frase completa. ") == ["Primera frase completa."]
+    # Fenced code split across chunks must never be spoken
+    assert buf.push("Ahora código: ``") == []
+    assert buf.push("`python\nprint('x')\n``") == []
+    assert buf.push("`\nY listo el resultado.") == ["Ahora código:"]
+    assert buf.flush() == ["Y listo el resultado."]
 
 
 def test_strips_markdown_code_and_urls() -> None:

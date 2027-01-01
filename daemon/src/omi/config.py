@@ -36,11 +36,14 @@ class OmiConfig:
     brain_mode: str = "rpc"  # "rpc" | "new_tab"
     session_id: str | None = None
     speak_replies: bool = True
+    hands_free: bool = True
+    follow_up_s: float = 6.0
     sample_rate: int = 16000
-    silence_threshold: float = 0.018
-    silence_duration_s: float = 1.4
-    max_record_s: float = 30.0
-    max_wait_for_speech_s: float = 8.0
+    vad_speech_threshold: float = 0.5
+    vad_silence_threshold: float = 0.35
+    silence_duration_s: float = 0.65
+    max_record_s: float = 25.0
+    max_wait_for_speech_s: float = 7.0
     rpc_timeout_s: float = 180.0
     whisper_cache_dir: Path | None = None
 
@@ -83,6 +86,8 @@ class OmiConfig:
                 cfg.brain_mode = env_mode
         if env_session := os.environ.get("OMI_SESSION_ID"):
             cfg.session_id = env_session
+        if env_hf := os.environ.get("OMI_HANDS_FREE"):
+            cfg.hands_free = env_hf.lower() in ("1", "true", "yes", "on")
         return cfg
 
     @staticmethod
@@ -105,9 +110,11 @@ class OmiConfig:
             cfg.session_id = raw["session_id"]
         if isinstance(raw.get("speak_replies"), bool):
             cfg.speak_replies = raw["speak_replies"]
-        if isinstance(raw.get("silence_threshold"), (int, float)):
-            cfg.silence_threshold = float(raw["silence_threshold"])
+        if isinstance(raw.get("hands_free"), bool):
+            cfg.hands_free = raw["hands_free"]
+        if isinstance(raw.get("follow_up_s"), (int, float)):
+            cfg.follow_up_s = max(0.0, float(raw["follow_up_s"]))
         if isinstance(raw.get("silence_duration_s"), (int, float)):
-            cfg.silence_duration_s = float(raw["silence_duration_s"])
+            cfg.silence_duration_s = max(0.3, float(raw["silence_duration_s"]))
         if isinstance(raw.get("max_record_s"), (int, float)):
             cfg.max_record_s = float(raw["max_record_s"])

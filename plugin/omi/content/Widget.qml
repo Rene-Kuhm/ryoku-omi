@@ -28,12 +28,13 @@ Item {
 
     function stateLabel(st) {
         if (!root.isConnected) return "Desconectado";
-        if (st === "listening") return "Escuchando...";
+        if (root.svc && !root.svc.ready && st === "idle") return "Cargando modelos...";
+        if (st === "listening") return (root.svc && root.svc.followUpActive) ? "Te escucho (seguimiento)..." : "Escuchando...";
         if (st === "transcribing") return "Transcribiendo...";
         if (st === "thinking") return "Pensando en Gentle Shell...";
         if (st === "speaking") return "Hablando...";
         if (st === "error") return "Error";
-        return "Listo";
+        return (root.svc && root.svc.handsFree) ? "En espera ('Omi...')" : "Listo";
     }
 
     function stateColor(st) {
@@ -157,10 +158,34 @@ Item {
                     }
                 }
 
+                // Hands-free wake word toggle
+                Rectangle {
+                    height: Math.round(34 * root.s)
+                    implicitWidth: hfLabel.implicitWidth + Math.round(18 * root.s)
+                    color: (root.svc && root.svc.handsFree) ? Theme.threadBg : Theme.tileBg
+                    border.width: 1
+                    border.color: (root.svc && root.svc.handsFree) ? Theme.brand : Theme.border
+
+                    Text {
+                        id: hfLabel
+                        anchors.centerIn: parent
+                        text: (root.svc && root.svc.handsFree) ? "Omi: Auto" : "Omi: Manual"
+                        color: Theme.bright
+                        font.family: Theme.mono
+                        font.pixelSize: Math.round(10 * root.s)
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: if (root.svc) root.svc.setHandsFree(!root.svc.handsFree)
+                    }
+                }
+
                 // Speak toggle
                 Rectangle {
                     height: Math.round(34 * root.s)
-                    implicitWidth: speakLabel.implicitWidth + Math.round(20 * root.s)
+                    implicitWidth: speakLabel.implicitWidth + Math.round(18 * root.s)
                     color: (root.svc && root.svc.speakReplies) ? Theme.threadBg : Theme.tileBg
                     border.width: 1
                     border.color: (root.svc && root.svc.speakReplies) ? Theme.brand : Theme.border
@@ -171,7 +196,7 @@ Item {
                         text: (root.svc && root.svc.speakReplies) ? "Voz: ON" : "Voz: OFF"
                         color: Theme.bright
                         font.family: Theme.mono
-                        font.pixelSize: Math.round(10.5 * root.s)
+                        font.pixelSize: Math.round(10 * root.s)
                     }
 
                     MouseArea {
@@ -184,7 +209,7 @@ Item {
                 // Brain mode toggle (RPC vs New Tab)
                 Rectangle {
                     height: Math.round(34 * root.s)
-                    implicitWidth: modeLabel.implicitWidth + Math.round(20 * root.s)
+                    implicitWidth: modeLabel.implicitWidth + Math.round(18 * root.s)
                     color: Theme.tileBg
                     border.width: 1
                     border.color: Theme.border
@@ -192,10 +217,10 @@ Item {
                     Text {
                         id: modeLabel
                         anchors.centerIn: parent
-                        text: (root.svc && root.svc.brainMode === "new_tab") ? "Modo: Nuevo Tab" : "Modo: RPC"
+                        text: (root.svc && root.svc.brainMode === "new_tab") ? "Tab" : "RPC"
                         color: Theme.bright
                         font.family: Theme.mono
-                        font.pixelSize: Math.round(10.5 * root.s)
+                        font.pixelSize: Math.round(10 * root.s)
                     }
 
                     MouseArea {
@@ -330,7 +355,7 @@ Item {
                         visible: (!root.svc || (root.svc.history.length === 0 && root.svc.partialReply.length === 0))
                         width: parent.width
                         wrapMode: Text.WordWrap
-                        text: "Habla para dar un comando local (workspace, volumen, abrir app) o conversar con tu sesion activa de Gentle Shell."
+                        text: "Di 'Omi, cambia al escritorio 2', 'Omi, pausa la musica' o preguntale algo a Gentle Shell sin tocar ningun boton."
                         color: Theme.dim
                         font.family: Theme.font
                         font.pixelSize: Math.round(11.5 * root.s)

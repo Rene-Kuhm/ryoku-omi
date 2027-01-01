@@ -17,10 +17,12 @@ Branch: `feat/omi-voice-assistant`
 - [x] **T2** (S2) — Install Python dependencies via `uv` and download local Spanish Faster-Whisper (`small`, `int8`) and Piper (`es_AR-daniela-high`) voice models | Route: inline | Commit: recorded on branch
 - [x] **T3** (S1, S5) — Build Ryoku Quickshell plugin (`plugin/omi/manifest.json`, `service/Main.qml`, `content/Widget.qml`) | Route: inline | Commit: recorded on branch
 - [x] **T4** (S5) — Install `ryoku-omi.service`, `ryoku-shell.service` `RYOSTORE_PLUGINS_DIR` drop-in, enable `omi` in `~/.config/ryoku/plugins.json`, and bind `SUPER + ALT + D` in `~/.config/hypr/user.lua` (preserving Ryoku's `SUPER + D` Maximise bind) | Route: inline | Commit: recorded on branch
-- [x] **T5** (S1-S5) — Verify daemon unit tests (31 passed), IPC round-trip, Piper->Whisper Spanish smoke check, Gentle Shell live session listing, `discover.sh`, live `ryoku-omi.service` / `ryoku-shell.service`, and Hyprland bind | Route: inline | Commit: recorded on branch
+- [x] **T5** (S1-S5) — Verify daemon unit tests (31 passed), IPC round-trip, Piper->Whisper Spanish smoke check, Gentle Shell live session listing, `discover.sh`, live `ryoku-omi.service` / `ryoku-shell.service`, and Hyprland bind | Route: inline | Commit: 4ef67cd
+- [x] **T6** (S1, S2, S4, S5) — Replace static RMS threshold with real-time neural Silero VAD (32ms frames, 350ms pre-roll, 0.65s silence cutoff), pre-warm Whisper + Piper at startup (`local_files_only=True`), add sentence-streaming TTS (`SentenceBuffer` + concurrent speech worker), add hands-free `"Omi, ..."` wake-word standby + 6s conversational follow-up window + audio chimes + expanded media/mic/workspace local orders + Quickshell `Omi: Auto` toggle | Route: inline | Commit: recorded on branch
 
 ## Log
 
 - **L1:** "como podemos incorporar omi como asistente de voz al sistema omarchy ya lo iso"
 - **L2:** "quisiera armar un plugin desacoplado Armar un plugin desacoplado en plugins: separás el overlay QML de un daemon de voz con puertos intercambiables (STT/TTS local o Realtime + bridge a hyprctl y tu agente CLI). Lleva un poco más de trabajo inicial, pero funciona nativo en español, no se rompe con actualizaciones de Omarchy y queda integrado limpio con Ryoku."
 - **L3:** User answers: A1 = "100% local en español (Faster-Whisper + Piper) — gratis, privado y listo para sumar Realtime después"; A2 = "gentle shell gpui"; A3 = "Toggle con atajo en Hyprland (ej. Super + D) vía ryoku-shell plugin".
+- **L4:** "necesitamos mejorar para que sea mas rapido y fluido que me conteste enseguida y en lo posible que si doy una orden lo haga sin tener que yo tocar un boton"

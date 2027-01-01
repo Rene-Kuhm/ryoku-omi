@@ -23,6 +23,9 @@ QtObject {
     property string brainMode: "rpc"
     property string selectedSessionId: ""
     property bool speakReplies: true
+    property bool handsFree: true
+    property bool followUpActive: false
+    property bool ready: false
     property var sessions: []
     property var history: []
 
@@ -47,6 +50,12 @@ QtObject {
         root.selectedSessionId = snap.selected_session_id ? String(snap.selected_session_id) : "";
         if (snap.speak_replies !== undefined)
             root.speakReplies = !!snap.speak_replies;
+        if (snap.hands_free !== undefined)
+            root.handsFree = !!snap.hands_free;
+        if (snap.follow_up_active !== undefined)
+            root.followUpActive = !!snap.follow_up_active;
+        if (snap.ready !== undefined)
+            root.ready = !!snap.ready;
         if (Array.isArray(snap.sessions))
             root.sessions = snap.sessions;
         if (Array.isArray(snap.history))
@@ -131,6 +140,10 @@ QtObject {
 
     function setSpeak(enabled) {
         root.runCtl(["set-speak", enabled ? "on" : "off"]);
+    }
+
+    function setHandsFree(enabled) {
+        root.runCtl(["set-hands-free", enabled ? "on" : "off"]);
     }
 
     property Process eventStream: Process {
