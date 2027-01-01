@@ -28,6 +28,10 @@ class EdgeNeuralTTS:
         self._cache_size = max(0, cache_size)
         self._cache: OrderedDict[str, bytes] = OrderedDict()
 
+    def set_voice(self, voice: str) -> None:
+        if voice.strip():
+            self._voice = voice.strip()
+
     async def warmup(self) -> None:
         # No local weights to load; verify package import early.
         import edge_tts  # noqa: F401
@@ -92,6 +96,11 @@ class FallbackTTS:
     def __init__(self, *, primary: TTSPort, fallback: TTSPort) -> None:
         self._primary = primary
         self._fallback = fallback
+
+    def set_voice(self, voice: str) -> None:
+        setter = getattr(self._primary, "set_voice", None)
+        if callable(setter):
+            setter(voice)
 
     async def warmup(self) -> None:
         await asyncio.gather(self._primary.warmup(), self._fallback.warmup(), return_exceptions=True)

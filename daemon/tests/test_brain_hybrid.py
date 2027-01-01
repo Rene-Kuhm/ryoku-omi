@@ -37,6 +37,8 @@ def test_noise_filter(text: str, expected: bool) -> None:
         ("Revisá los tests del repositorio", True),
         ("Pasale a Gentle Shell que revise el build", True),
         ("Arreglá el error del plugin", True),
+        ("Instalá Docker y configurá el servicio", True),
+        ("Creá un script para respaldar mis carpetas", True),
         ("Hola, ¿me escuchas?", False),
         ("Explicame qué es una arquitectura hexagonal", False),
     ],
@@ -150,10 +152,10 @@ async def test_fast_mode_delegates_coding_task_asynchronously_and_replies_instan
         cancel_event=asyncio.Event(),
     )
 
-    assert reply == "Dale, se lo paso a Gentle Shell."
+    assert reply == "Dale, lo abro y lo ejecuto en Gentle Shell."
     assert fast.calls == []
     await asyncio.sleep(0.05)
-    assert gs.calls == [("Revisá los tests del repositorio", "s1", "rpc")]
+    assert gs.calls == [("Revisá los tests del repositorio", "s1", "new_tab")]
     assert announced == ["Tests corregidos."]
 
 
@@ -221,7 +223,7 @@ async def test_referential_gentle_shell_delegation_carries_recent_context() -> N
         cancel_event=asyncio.Event(),
     )
 
-    assert reply == "Dale, se lo paso a Gentle Shell."
+    assert reply == "Dale, lo abro y lo ejecuto en Gentle Shell."
     await asyncio.sleep(0.05)
     assert len(gs.calls) == 1
     assert "Necesito mejorar las respuestas" in gs.calls[0][0]

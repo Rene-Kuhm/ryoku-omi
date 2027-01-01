@@ -80,6 +80,11 @@ def build_command_for_action(action: DesktopAction) -> list[str] | None:
         parsed = urllib.parse.urlparse(action.argument)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return None
+        return ["gentle-shell-gpui", "--open-url", action.argument]
+    if action.kind == "open_url_chrome":
+        parsed = urllib.parse.urlparse(action.argument)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return None
         return ["google-chrome-stable", action.argument]
     if action.kind == "gs_new_agent":
         return ["gentle-shell-gpui", "--tab", "a"]

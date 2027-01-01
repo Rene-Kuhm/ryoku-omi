@@ -325,23 +325,27 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
                 confirmation_text=f"Abriendo {label} en el navegador de Gentle Shell.",
             )
 
-    # YouTube & browser search intents (visible Chrome tab)
-    if m := (_YOUTUBE_AND_SEARCH_RE.search(norm) or _IN_YOUTUBE_RE.search(norm)):
+    # YouTube & browser search intents (opens in Gentle Shell GPUI internal browser by default; Chrome if requested)
+    use_chrome = bool(re.search(r"\ben\s+(?:google\s+)?chrome\b", norm))
+    url_kind = "open_url_chrome" if use_chrome else "open_url"
+    clean_for_web = re.sub(r"\s+\ben\s+(?:google\s+)?chrome\b", "", norm).strip()
+
+    if m := (_YOUTUBE_AND_SEARCH_RE.search(clean_for_web) or _IN_YOUTUBE_RE.search(clean_for_web)):
         query = m.group(1).strip()
         if query:
             url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(query)
             return DesktopAction(
-                kind="open_url",
+                kind=url_kind,
                 argument=url,
                 confirmation_text=f"Buscando {query} en YouTube.",
             )
 
-    if m := _GOOGLE_BROWSER_SEARCH_RE.search(norm):
+    if m := _GOOGLE_BROWSER_SEARCH_RE.search(clean_for_web):
         query = m.group(1).strip()
         if query:
             url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(query)
             return DesktopAction(
-                kind="open_url",
+                kind=url_kind,
                 argument=url,
                 confirmation_text=f"Buscando {query} en Google.",
             )
@@ -616,8 +620,8 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
     if _CLOSE_WIN_RE.search(norm):
         return DesktopAction(kind="close_window", argument="", confirmation_text="Ventana cerrada.")
 
-    # Launch allowlisted local apps OR web shortcuts from Rioplatense KB
-    if m := _LAUNCH_RE.match(norm):
+    # Launch allowlisted local apps OR web shortcuts (opens inside Gentle Shell GPUI internal browser by default)
+    if m := _LAUNCH_RE.match(clean_for_web):
         target = re.sub(r"^(?:el|la|los|las)\s+", "", m.group(1).strip())
         if target in APP_ALLOWLIST:
             command, label = APP_ALLOWLIST[target]
@@ -627,6 +631,6 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
         kb = load_rioplatense_kb()
         if target in kb.web_shortcuts:
             url, label = kb.web_shortcuts[target]
-            return DesktopAction(kind="open_url", argument=url, confirmation_text=f"Abriendo {label}.")
+            return DesktopAction(kind=url_kind, argument=url, confirmation_text=f"Abriendo {label}.")
 
     return None

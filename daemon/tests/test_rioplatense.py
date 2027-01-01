@@ -69,6 +69,7 @@ def test_asr_phonetic_repair_and_canonicalization(raw: str, expected_contains: s
             "youtube.com/results?search_query=soda+stereo",
         ),
         ("Abrime YouTube porfa", "open_url", "https://www.youtube.com"),
+        ("Abrime YouTube en Chrome", "open_url_chrome", "https://www.youtube.com"),
         ("Abrime Spotify", "open_url", "https://open.spotify.com"),
         ("¿Qué día soy?", "date", ""),
         ("Che, fijate si va a caer agua mañana", "weather", "tomorrow|"),
@@ -88,6 +89,10 @@ def test_rioplatense_end_to_end_intents(
     assert action.kind == expected_kind
     assert expected_arg_sub in action.argument
     if expected_kind == "open_url":
+        argv = build_command_for_action(action)
+        assert argv is not None
+        assert argv[:2] == ["gentle-shell-gpui", "--open-url"]
+    elif expected_kind == "open_url_chrome":
         argv = build_command_for_action(action)
         assert argv is not None
         assert argv[0] == "google-chrome-stable"

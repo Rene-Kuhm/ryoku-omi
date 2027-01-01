@@ -31,7 +31,12 @@ class OmiConfig:
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 12
-    tts_backend: str = "edge"  # "edge" (neural + local fallback) | "piper" (offline only)
+    tts_backend: str = "supertonic"  # "supertonic" | "edge" | "piper"
+    supertonic_model: str = "supertonic-3"
+    supertonic_voice: str = "M1"  # M1..M5 (male) | F1..F5 (female)
+    supertonic_steps: int = 8
+    supertonic_speed: float = 1.05
+    supertonic_threads: int = 8
     edge_voice: str = "es-AR-TomasNeural"
     edge_rate: str = "+8%"
     piper_voice: str = "es_MX-ald-medium"
@@ -83,8 +88,13 @@ class OmiConfig:
         if env_model := os.environ.get("OMI_WHISPER_MODEL"):
             cfg.whisper_model = env_model
         if env_tts := os.environ.get("OMI_TTS_BACKEND"):
-            if env_tts in ("edge", "piper"):
+            if env_tts in ("supertonic", "edge", "piper"):
                 cfg.tts_backend = env_tts
+        if env_st_voice := os.environ.get("OMI_SUPERTONIC_VOICE"):
+            cfg.supertonic_voice = env_st_voice
+        if env_st_steps := os.environ.get("OMI_SUPERTONIC_STEPS"):
+            if env_st_steps.isdigit():
+                cfg.supertonic_steps = int(env_st_steps)
         if env_edge_voice := os.environ.get("OMI_EDGE_VOICE"):
             cfg.edge_voice = env_edge_voice
         if env_voice := os.environ.get("OMI_PIPER_VOICE"):
@@ -114,8 +124,14 @@ class OmiConfig:
             cfg.whisper_compute_type = raw["whisper_compute_type"]
         if isinstance(raw.get("whisper_cpu_threads"), int):
             cfg.whisper_cpu_threads = max(1, raw["whisper_cpu_threads"])
-        if raw.get("tts_backend") in ("edge", "piper"):
+        if raw.get("tts_backend") in ("supertonic", "edge", "piper"):
             cfg.tts_backend = raw["tts_backend"]
+        if isinstance(raw.get("supertonic_voice"), str) and raw["supertonic_voice"]:
+            cfg.supertonic_voice = raw["supertonic_voice"]
+        if isinstance(raw.get("supertonic_steps"), int):
+            cfg.supertonic_steps = max(4, min(16, raw["supertonic_steps"]))
+        if isinstance(raw.get("supertonic_speed"), (int, float)):
+            cfg.supertonic_speed = float(raw["supertonic_speed"])
         if isinstance(raw.get("edge_voice"), str) and raw["edge_voice"]:
             cfg.edge_voice = raw["edge_voice"]
         if isinstance(raw.get("edge_rate"), str) and raw["edge_rate"]:

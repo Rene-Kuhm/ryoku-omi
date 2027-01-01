@@ -157,6 +157,13 @@ class OmiOrchestrator:
         await self._publish_snapshot()
         return self.get_snapshot()
 
+    async def set_voice(self, voice: str) -> dict[str, Any]:
+        setter = getattr(self._tts, "set_voice", None)
+        if callable(setter) and voice:
+            setter(voice)
+        await self._publish_snapshot()
+        return self.get_snapshot()
+
     async def toggle_listening(self) -> dict[str, Any]:
         state = self.snapshot.state
         if state in (AssistantState.IDLE, AssistantState.ERROR):

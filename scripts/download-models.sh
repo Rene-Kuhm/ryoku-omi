@@ -21,5 +21,13 @@ WhisperModel('$WHISPER_MODEL', device='cpu', compute_type='int8', cpu_threads=8,
 print('Whisper model ready at $WHISPER_DIR')
 "
 
+echo "==> Pre-warming Supertonic-3 ONNX TTS..."
+uv run python -c "
+from supertonic import TTS
+tts = TTS(model='supertonic-3', auto_download=True)
+tts.get_voice_style(voice_name='M1')
+print('Supertonic-3 ready')
+"
+
 echo "==> Models ready:"
 ls -lh "$PIPER_DIR"

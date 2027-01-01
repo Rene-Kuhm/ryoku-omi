@@ -20,11 +20,13 @@ from omi.adapters.stt_whisper import FasterWhisperSTT
 from omi.adapters.tools_hyprland import HyprlandDesktopTools
 from omi.adapters.tts_edge import EdgeNeuralTTS, FallbackTTS
 from omi.adapters.tts_piper import PiperTTS
+from omi.adapters.tts_supertonic import SupertonicTTS
 from omi.adapters.weather_open_meteo import OpenMeteoWeather
 from omi.adapters.web_obscura import ObscuraWebBrowser
 from omi.config import OmiConfig
 from omi.domain.models import AssistantState
 from omi.domain.orchestrator import OmiOrchestrator
+from omi.domain.ports import TTSPort
 
 
 async def _run_daemon(cfg: OmiConfig) -> None:
@@ -63,14 +65,25 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         on_background_reply=_on_bg_gs_reply,
     )
     piper_tts = PiperTTS(model_path=cfg.resolved_piper_model)
-    tts = (
-        FallbackTTS(
+    if cfg.tts_backend == "supertonic":
+        tts: TTSPort = FallbackTTS(
+            primary=SupertonicTTS(
+                model=cfg.supertonic_model,
+                voice=cfg.supertonic_voice,
+                language=cfg.language,
+                total_steps=cfg.supertonic_steps,
+                speed=cfg.supertonic_speed,
+                threads=cfg.supertonic_threads,
+            ),
+            fallback=piper_tts,
+        )
+    elif cfg.tts_backend == "edge":
+        tts = FallbackTTS(
             primary=EdgeNeuralTTS(voice=cfg.edge_voice, rate=cfg.edge_rate),
             fallback=piper_tts,
         )
-        if cfg.tts_backend == "edge"
-        else piper_tts
-    )
+    else:
+        tts = piper_tts
     orchestrator = OmiOrchestrator(
         audio_capture=PipeWireAudioCapture(
             sample_rate=cfg.sample_rate,
@@ -196,6 +209,9 @@ def main_ctl() -> None:
     hf_p = sub.add_parser("set-hands-free")
     hf_p.add_argument("enabled", choices=["on", "off"])
 
+    voice_p = sub.add_parser("set-voice")
+    voice_p.add_argument("voice", help="Voice preset (e.g. M1..M5 or F1..F5 for Supertonic)")
+
     args = parser.parse_args()
     cfg = OmiConfig.load()
     sock_path = args.socket or cfg.socket_path
@@ -213,5 +229,7 @@ def main_ctl() -> None:
         sys.exit(_send_ipc(sock_path, {"cmd": "set_speak", "enabled": args.enabled == "on"}))
     if args.command == "set-hands-free":
         sys.exit(_send_ipc(sock_path, {"cmd": "set_hands_free", "enabled": args.enabled == "on"}))
+    if args.command == "set-voice":
+        sys.exit(_send_ipc(sock_path, {"cmd": "set_voice", "voice": args.voice}))
 
     sys.exit(_send_ipc(sock_path, {"cmd": args.command}))

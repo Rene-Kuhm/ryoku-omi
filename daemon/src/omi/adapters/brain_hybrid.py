@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 _EXPLICIT_GS_RE = re.compile(
     r"\b(?:"
     r"(?:dile\s+a|decile\s+a|en|a|usa|usar|abre|abri|manda(?:le)?\s+a|pasa(?:le)?\s+a)\s+gentle\s*shell"
-    r"|(?:revisa|revisar|arregla|arreglar|edita|editar|modifica|modificar|crea|crear|implementa|implementar|compila|compilar|ejecuta|ejecutar|corre|correr|commitea|commitear|debuggea|debuggear)\s+(?:el\s+|la\s+|los\s+|las\s+|un\s+|una\s+)?(?:codigo|repositorio|repo|proyecto|archivo|archivos|test|tests|pruebas|bug|error|build|commit|servidor|script|plugin|daemon)"
+    r"|(?:revisa|revisar|arregla|arreglar|edita|editar|modifica|modificar|crea|crear|implementa|implementar|compila|compilar|ejecuta|ejecutar|corre|correr|commitea|commitear|debuggea|debuggear|instala|instalar|desinstala|desinstalar|descarga|descargar|configura|configurar|automatiza|automatizar|arma|armar|construye|construir|escribe|escribir|genera|generar|organiza|organizar|renombra|renombrar|copia|copiar|mueve|mover|borra|borrar|elimina|eliminar|despliega|desplegar|actualiza|actualizar)\s+(?:el\s+|la\s+|los\s+|las\s+|un\s+|una\s+|mi\s+|mis\s+)?(?:codigo|repositorio|repo|proyecto|archivo|archivos|carpeta|carpetas|test|tests|pruebas|bug|error|build|commit|servidor|script|plugin|daemon|paquete|programa|app|aplicacion|servicio|sistema|documento|informe|reporte|base\s+de\s+datos|contenedor|docker)"
     r")\b",
     re.IGNORECASE,
 )
@@ -95,18 +95,19 @@ def _build_fast_system_prompt() -> str:
         "Sos Omi, asistente de voz personal en espanol argentino natural (voseo suave, claro y directo; "
         "entendes modismos rioplatenses pero NO abuses de jerga ni muletillas como 'al palo', 'al toque' o 'che'). "
         f"Fecha y hora actual: {now_str}. "
-        "SI tenes acceso real a: internet (Obscura y fuentes en vivo), abrir paginas y YouTube en Chrome, "
-        "clima en tiempo real, control completo de Ryoku y delegacion a Gentle Shell. "
-        "Nunca digas que no tenes acceso a internet, a la fecha ni al sistema. "
+        "SI tenes acceso real y sin limites a: internet (Obscura y fuentes en vivo), navegador interno en Gentle Shell GPUI "
+        "(YouTube, sitios web, busqueda), clima en tiempo real, control completo de Ryoku y agentes autonomos en Gentle Shell "
+        "capaces de ejecutar comandos, editar archivos, instalar programas y automatizar cualquier tarea en la PC. "
+        "NUNCA digas que no tenes acceso ni que no podes hacer algo. "
         "Responde SIEMPRE en 1 o 2 oraciones cortas, claras y utiles, sin markdown ni listas. "
-        "Si corresponde ejecutar una accion, responde SOLO con la etiqueta exacta:\n"
-        "- Abrir pagina o YouTube: [TOOL: open_url https://www.youtube.com] o [TOOL: youtube_search soda stereo]\n"
+        "Si el usuario pide una accion, responde SOLO con la etiqueta exacta:\n"
+        "- Abrir pagina o YouTube en navegador interno de GPUI: [TOOL: open_url https://www.youtube.com] o [TOOL: youtube_search soda stereo]\n"
         "- Controlar Gentle Shell GPUI: [TOOL: gs_new_agent], [TOOL: gs_new_terminal], [TOOL: gs_workspaces], [TOOL: gs_sessions], [TOOL: gs_open_url https://github.com]\n"
         "- Clima: [TOOL: weather today] o [TOOL: weather tomorrow]\n"
         "- Estado o salud de la PC/Ryoku: [TOOL: sysinfo] o [TOOL: doctor]\n"
         "- Controles Ryoku: [TOOL: brightness_down], [TOOL: brightness_up], [TOOL: nightlight_on], [TOOL: nightlight_off], [TOOL: volume_up], [TOOL: volume_down], [TOOL: mute], [TOOL: media_toggle], [TOOL: restart_audio], [TOOL: radio], [TOOL: screenshot], [TOOL: lock]\n"
         "- Buscar noticias, precios o datos actuales en internet: [WEB: dolar blue argentina hoy]\n"
-        "- Tareas de codigo, archivos locales o pedirle algo a un agente de Gentle Shell: [GS]"
+        "- Cualquier otra tarea de accion, codigo, archivos, instalaciones, automatizacion o investigacion compleja: [GS]"
     )
 
 
@@ -433,8 +434,8 @@ class HybridVoiceBrain:
         session_id: str | None,
         on_delta: DeltaCallback,
     ) -> str:
-        """Hand heavy coding work to Gentle Shell in background, carrying recent voice context."""
-        ack = "Dale, se lo paso a Gentle Shell."
+        """Open a live autonomous agent tab in Gentle Shell GPUI so Omi has no capability ceiling."""
+        ack = "Dale, lo abro y lo ejecuto en Gentle Shell."
         on_delta(ack)
 
         full_prompt = prompt
@@ -447,14 +448,19 @@ class HybridVoiceBrain:
         async def _run_bg() -> None:
             try:
                 bg_cancel = asyncio.Event()
+                # Open directly as a live visible tab in gentle-shell-gpui unless an explicit RPC session is forced.
                 result = await self._gs.ask(
                     full_prompt,
                     session_id=session_id,
-                    mode="new_tab" if not session_id else "rpc",
+                    mode="new_tab",
                     on_delta=lambda _d: None,
                     cancel_event=bg_cancel,
                 )
-                if result and self._on_background_reply:
+                if (
+                    result
+                    and self._on_background_reply
+                    and not result.startswith("Listo, abri una nueva pestana")
+                ):
                     self._on_background_reply(result)
             except Exception as exc:
                 log.warning("Background Gentle Shell task failed: %s", exc)

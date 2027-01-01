@@ -161,6 +161,10 @@ class UnixIPCServer:
                 enabled = bool(req.get("enabled", True))
                 snap = await self._orchestrator.set_hands_free(enabled)
                 return {"ok": True, "snapshot": snap}
+            if cmd == "set_voice":
+                voice = str(req.get("voice") or "").strip()
+                snap = await self._orchestrator.set_voice(voice)
+                return {"ok": True, "snapshot": snap}
             return {"ok": False, "error": f"unknown command: {cmd}"}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
