@@ -49,7 +49,7 @@ def test_gentle_shell_delegation_classifier(prompt: str, expected: bool) -> None
     ("prompt", "expected"),
     [
         ("Buscá en internet novedades de Arch Linux", "novedades de arch linux"),
-        ("¿Cuánto está el dólar hoy?", "¿cuanto esta el dolar hoy?"),
+        ("¿Cuánto está el dólar hoy?", "cuanto esta el dolar hoy"),
         ("Leé la página es.wikipedia.org/wiki/Rust", "es.wikipedia.org/wiki/Rust"),
         ("Hola, ¿me escuchás?", None),
     ],
@@ -150,11 +150,59 @@ async def test_fast_mode_delegates_coding_task_asynchronously_and_replies_instan
         cancel_event=asyncio.Event(),
     )
 
-    assert reply == "Listo, se lo paso a Gentle Shell."
+    assert reply == "Dale, se lo paso a Gentle Shell."
     assert fast.calls == []
     await asyncio.sleep(0.05)
     assert gs.calls == [("Revisá los tests del repositorio", "s1", "rpc")]
     assert announced == ["Tests corregidos."]
+
+
+async def test_placeholder_web_query_falls_back_to_user_prompt() -> None:
+    fast = _StubFastBrain(action_tag="WEB:consulta breve")
+    web = _StubWebBrowser("Resultado real.")
+    brain = HybridVoiceBrain(fast_brain=fast, gentle_shell=_StubGSBrain(), web_browser=web)
+
+    await brain.ask(
+        "¿Cómo salió el clásico ayer?",
+        session_id="s1",
+        mode="fast",
+        on_delta=lambda _d: None,
+        cancel_event=asyncio.Event(),
+    )
+
+    assert web.queries == ["¿Cómo salió el clásico ayer?"]
+
+
+async def test_semantic_tool_tag_executes_allowlisted_tool() -> None:
+    class _StubTools:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str]] = []
+
+        async def execute_named_tool(self, name: str, arg: str = ""):
+            from omi.domain.models import ToolResult
+
+            self.calls.append((name, arg))
+            return ToolResult(handled=True, spoken_reply="Buscando rock en YouTube.")
+
+    tools = _StubTools()
+    fast = _StubFastBrain(action_tag="TOOL:youtube_search rock nacional")
+    brain = HybridVoiceBrain(
+        fast_brain=fast,
+        gentle_shell=_StubGSBrain(),
+        web_browser=_StubWebBrowser(),
+        tools_executor=tools,
+    )
+
+    reply = await brain.ask(
+        "Poneme algo de rock nacional",
+        session_id="s1",
+        mode="fast",
+        on_delta=lambda _d: None,
+        cancel_event=asyncio.Event(),
+    )
+
+    assert tools.calls == [("youtube_search", "rock nacional")]
+    assert reply == "Buscando rock en YouTube."
 
 
 async def test_fast_mode_routes_web_search_via_obscura_and_summarizes() -> None:

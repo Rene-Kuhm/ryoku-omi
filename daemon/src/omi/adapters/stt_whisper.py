@@ -1,4 +1,4 @@
-"""Local Spanish speech-to-text adapter backed by faster-whisper with hallucination filtering."""
+"""Local Spanish speech-to-text adapter backed by faster-whisper with Rioplatense hotwords."""
 
 from __future__ import annotations
 
@@ -9,9 +9,14 @@ from typing import Any
 
 import numpy as np
 
+from omi.domain.rioplatense import load_rioplatense_kb, repair_asr_rioplatense
+
 log = logging.getLogger(__name__)
 
-_SPANISH_INITIAL_PROMPT = "Omi. Hola, Omi. Asistente de voz en español."
+_SPANISH_INITIAL_PROMPT = (
+    "Omi. Hola, Omi. Che Omi, abrime YouTube, decime qué día es hoy, "
+    "fijate la temperatura, bajá el volumen. Asistente de voz en español rioplatense."
+)
 
 
 def filter_segments(segments: list[Any]) -> str:
@@ -39,7 +44,7 @@ def filter_segments(segments: list[Any]) -> str:
 
 
 class FasterWhisperSTT:
-    """Pre-warmable CPU int8 Faster-Whisper adapter tuned for accurate Spanish."""
+    """Pre-warmable CPU int8 Faster-Whisper adapter tuned for Rioplatense Spanish."""
 
     def __init__(
         self,
@@ -55,6 +60,7 @@ class FasterWhisperSTT:
         self._cache_dir = cache_dir
         self._model = None
         self._load_lock = asyncio.Lock()
+        self._kb = load_rioplatense_kb()
 
     async def warmup(self) -> None:
         await self._ensure_model()
@@ -115,12 +121,16 @@ class FasterWhisperSTT:
                 audio,
                 language=language,
                 vad_filter=False,
-                beam_size=1,
+                beam_size=2,
                 temperature=0.0,
+                repetition_penalty=1.1,
+                no_repeat_ngram_size=3,
                 no_speech_threshold=0.6,
                 condition_on_previous_text=False,
                 initial_prompt=_SPANISH_INITIAL_PROMPT if language == "es" else None,
+                hotwords=self._kb.hotwords_string() if language == "es" else None,
             )
-            return filter_segments(list(segments))
+            raw_text = filter_segments(list(segments))
+            return repair_asr_rioplatense(raw_text, self._kb) if language == "es" else raw_text
 
         return await asyncio.to_thread(_run)

@@ -49,6 +49,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
 
     weather = OpenMeteoWeather()
     web_browser = ObscuraWebBrowser()
+    tools = HyprlandDesktopTools(weather=weather)
     brain = HybridVoiceBrain(
         fast_brain=OllamaFastBrain(
             base_url=cfg.ollama_url,
@@ -56,6 +57,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         ),
         gentle_shell=GentleShellBrain(rpc_timeout_s=cfg.rpc_timeout_s),
         web_browser=web_browser,
+        tools_executor=tools,
         on_background_reply=_on_bg_gs_reply,
     )
     orchestrator = OmiOrchestrator(
@@ -76,7 +78,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         ),
         tts=PiperTTS(model_path=cfg.resolved_piper_model),
         brain=brain,
-        tools=HyprlandDesktopTools(weather=weather),
+        tools=tools,
         sink=bus,
         language=cfg.language,
         brain_mode=cfg.brain_mode,

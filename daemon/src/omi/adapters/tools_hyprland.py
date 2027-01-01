@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import urllib.parse
 from datetime import datetime
 
 from omi.domain.models import DesktopAction, ToolResult
@@ -33,6 +34,7 @@ _DETACHED_BINARIES = frozenset(
         "ryoku-cmd-present",
         "ryoku-cmd-calc",
         "ryoku-app",
+        "google-chrome-stable",
     }
 )
 
@@ -59,6 +61,11 @@ def build_command_for_action(action: DesktopAction) -> list[str] | None:
         return ["hyprctl", "dispatch", "killactive"]
     if action.kind == "launch_app":
         return ["hyprctl", "dispatch", "exec", action.argument]
+    if action.kind == "open_url":
+        parsed = urllib.parse.urlparse(action.argument)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return None
+        return ["google-chrome-stable", action.argument]
     if action.kind == "ryoku_brightness":
         return ["ryoku-cmd-brightness", action.argument]
     if action.kind == "ryoku_nightlight":
@@ -104,10 +111,56 @@ class HyprlandDesktopTools:
     def __init__(self, *, weather: WeatherPort | None = None) -> None:
         self._weather = weather
 
+    async def execute_named_tool(self, name: str, arg: str = "") -> ToolResult | None:
+        """Execute a semantic tool call emitted by the LLM through the strict allowlist."""
+        key = name.strip().lower()
+        val = arg.strip()
+        if key == "weather":
+            tomorrow = val.lower().startswith("tomorrow") or val.lower().startswith("manana")
+            city = "" if tomorrow or val.lower() in ("", "today", "hoy", "local") else val
+            return await self.execute_action(
+                DesktopAction(kind="weather", argument=f"{'tomorrow' if tomorrow else 'today'}|{city}")
+            )
+        if key == "sysinfo":
+            return await self.execute_action(DesktopAction(kind="ryoku_sysinfo"))
+        if key == "youtube_search" and val:
+            url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(val)
+            return await self.execute_action(
+                DesktopAction(kind="open_url", argument=url, confirmation_text=f"Buscando {val} en YouTube.")
+            )
+        if key == "open_url" and val:
+            url = val if val.startswith(("http://", "https://")) else f"https://{val}"
+            return await self.execute_action(
+                DesktopAction(kind="open_url", argument=url, confirmation_text="Abriendo la pagina en el navegador.")
+            )
+        mapping: dict[str, DesktopAction] = {
+            "brightness_up": DesktopAction(kind="ryoku_brightness", argument="up", confirmation_text="Subiendo el brillo."),
+            "brightness_down": DesktopAction(kind="ryoku_brightness", argument="down", confirmation_text="Bajando el brillo."),
+            "nightlight_on": DesktopAction(kind="ryoku_nightlight", argument="on", confirmation_text="Luz nocturna activada."),
+            "nightlight_off": DesktopAction(kind="ryoku_nightlight", argument="off", confirmation_text="Luz nocturna desactivada."),
+            "volume_up": DesktopAction(kind="volume_delta", argument="5%+", confirmation_text="Volumen arriba."),
+            "volume_down": DesktopAction(kind="volume_delta", argument="5%-", confirmation_text="Volumen abajo."),
+            "mute": DesktopAction(kind="mute_set", argument="1", confirmation_text="Audio silenciado."),
+            "unmute": DesktopAction(kind="mute_set", argument="0", confirmation_text="Sonido activado."),
+            "media_toggle": DesktopAction(kind="media", argument="play-pause", confirmation_text="Listo."),
+            "media_next": DesktopAction(kind="media", argument="next", confirmation_text="Siguiente pista."),
+            "restart_audio": DesktopAction(kind="ryoku_cmd", argument="ryoku-restart-audio", confirmation_text="Reiniciando el audio."),
+            "gamemode_toggle": DesktopAction(kind="ryoku_gamemode", argument="toggle", confirmation_text="Alternando modo juego."),
+            "screenshot": DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|screenshot", confirmation_text="Abriendo captura de pantalla."),
+            "lock": DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|lock", confirmation_text="Bloqueando pantalla."),
+            "radio": DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-radio", confirmation_text="Abriendo la radio."),
+        }
+        if key in mapping:
+            return await self.execute_action(mapping[key])
+        return None
+
     async def try_execute(self, utterance: str) -> ToolResult | None:
         action = parse_desktop_action(utterance)
         if action is None:
             return None
+        return await self.execute_action(action)
+
+    async def execute_action(self, action: DesktopAction) -> ToolResult | None:
 
         if action.kind == "weather" and self._weather is not None:
             when, _, city = action.argument.partition("|")

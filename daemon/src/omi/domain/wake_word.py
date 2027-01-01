@@ -55,6 +55,10 @@ def _slice_by_norm_bounds(original: str, norm_start: int, norm_end: int) -> str:
     return original[raw_start:raw_end]
 
 
+# Avoid false wake triggers on self-references like "Soy Omi" / "Es Omi".
+_NON_WAKE_PREFIXES = frozenset({"soy", "es", "era", "fue", "se llama"})
+
+
 def extract_wake_command(utterance: str) -> tuple[bool, str]:
     """Check if an utterance invokes the assistant ('Omi' or 'Asistente').
 
@@ -78,6 +82,8 @@ def extract_wake_command(utterance: str) -> tuple[bool, str]:
     if match := _END_WAKE_RE.search(end_norm):
         head = _slice_by_norm_bounds(end_raw, 0, match.start())
         remainder = head.strip(" ,.:;-")
+        if _strip_accents(remainder).lower() in _NON_WAKE_PREFIXES:
+            return False, ""
         if remainder.startswith("¿") and not remainder.endswith("?"):
             remainder += "?"
         return True, remainder

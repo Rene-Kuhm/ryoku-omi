@@ -1,11 +1,16 @@
-"""Safe Spanish local desktop, Ryoku system, and weather intent parser and allowlist policy."""
+"""Safe Spanish (Rioplatense-aware) local desktop, Ryoku system, web shortcut, and weather policy."""
 
 from __future__ import annotations
 
 import re
-import unicodedata
+import urllib.parse
 
 from omi.domain.models import DesktopAction
+from omi.domain.rioplatense import (
+    canonicalize_rioplatense,
+    load_rioplatense_kb,
+    strip_accents_lower,
+)
 
 SPANISH_NUMBERS: dict[str, int] = {
     "uno": 1,
@@ -73,6 +78,21 @@ RYOKU_HUB_SECTIONS: dict[str, tuple[str, str]] = {
     "celular": ("phone", "la conexion de telefono"),
 }
 
+_POLITE_PREFIX_RE = re.compile(
+    r"^(?:puedes|me\s+puedes|podrias|me\s+podrias|quiero\s+que|necesito\s+que|te\s+pido\s+que)\s+"
+)
+
+# YouTube & browser search intents (Rioplatense-friendly: "puedes abrir youtube y busca...", "pon X en youtube")
+_YOUTUBE_AND_SEARCH_RE = re.compile(
+    r"\b(?:abre|abrir|pon|poner|entra\s+a)\s+youtube\s+(?:y\s+)?(?:busca|buscar|pon|poner|reproduce|reproducir)\s+(.+)$"
+)
+_IN_YOUTUBE_RE = re.compile(
+    r"\b(?:pon|poner|busca|buscar|reproduce|reproducir|escucha|escuchar)\s+(.+?)\s+en\s+youtube\b"
+)
+_GOOGLE_BROWSER_SEARCH_RE = re.compile(
+    r"\b(?:abre|abrir)\s+(?:google|chrome|el\s+navegador)\s+(?:y\s+)?(?:busca|buscar)\s+(.+)$"
+)
+
 _WORKSPACE_NEXT_RE = re.compile(
     r"\b(?:siguiente|proximo)\s+(?:workspace|escritorio|espacio)\b|\b(?:workspace|escritorio|espacio)\s+(?:siguiente|proximo)\b"
 )
@@ -111,7 +131,7 @@ _DATE_RE = re.compile(r"\b(?:que\s+dia\s+es|que\s+dia\s+sea|que\s+fecha\s+es)\b"
 
 # Weather intents
 _WEATHER_RE = re.compile(
-    r"\b(?:clima|tiempo|temperatura|grados|pronostico|va\s+a\s+llover|llueve|hace\s+calor|hace\s+frio)\b"
+    r"\b(?:clima|tiempo|temperatura|grados|pronostico|va\s+a\s+llover|llueve|llovizna|hace\s+calor|hace\s+frio)\b"
 )
 _WEATHER_CITY_RE = re.compile(r"\ben\s+([a-z]+(?:\s+[a-z]+){0,2})$")
 
@@ -154,16 +174,13 @@ _NOISE_WORDS = frozenset({"oh", "ah", "eh", "hm", "hmm", "mm", "mmm", "uh", "um"
 
 
 def normalize_utterance(text: str) -> str:
-    """Lowercase, strip diacritics and punctuation for deterministic matching."""
-    decomposed = unicodedata.normalize("NFD", text.lower())
-    without_accents = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-    cleaned = re.sub(r"[^\w\s%]", " ", without_accents)
-    return re.sub(r"\s+", " ", cleaned).strip()
+    """Rioplatense-aware normalization for deterministic intent matching."""
+    return canonicalize_rioplatense(text)
 
 
 def is_meaningful_utterance(text: str) -> bool:
     """Filter out 1-syllable breath/noise artifacts so they never trigger an LLM turn."""
-    norm = normalize_utterance(text)
+    norm = strip_accents_lower(text)
     if len(norm) < 3:
         return False
     words = norm.split()
@@ -180,20 +197,45 @@ def _parse_workspace_number(token: str) -> int | None:
 
 
 def parse_desktop_action(utterance: str) -> DesktopAction | None:
-    """Match an utterance against the allowlisted local desktop, Ryoku, and weather policy.
-
-    Returns None when the utterance should be routed to the AI brain / web search instead.
-    """
+    """Match an utterance against the allowlisted Rioplatense desktop, Ryoku, web, and weather policy."""
     norm = normalize_utterance(utterance)
     if not norm:
         return None
 
-    # Do not hijack complex multi-clause prompts intended for the AI brain.
-    if len(norm.split()) > 12:
+    # Strip polite Rioplatense/Spanish openers like "puedes ...", "me podrias ..."
+    norm = _POLITE_PREFIX_RE.sub("", norm).strip()
+    if not norm:
         return None
 
+    # Do not hijack complex multi-clause prompts intended for the AI brain.
+    if len(norm.split()) > 14:
+        return None
+
+    # YouTube & browser search intents (visible Chrome tab)
+    if m := (_YOUTUBE_AND_SEARCH_RE.search(norm) or _IN_YOUTUBE_RE.search(norm)):
+        query = m.group(1).strip()
+        if query:
+            url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(query)
+            return DesktopAction(
+                kind="open_url",
+                argument=url,
+                confirmation_text=f"Buscando {query} en YouTube.",
+            )
+
+    if m := _GOOGLE_BROWSER_SEARCH_RE.search(norm):
+        query = m.group(1).strip()
+        if query:
+            url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(query)
+            return DesktopAction(
+                kind="open_url",
+                argument=url,
+                confirmation_text=f"Buscando {query} en Google.",
+            )
+
     # Weather (real-time Open-Meteo)
-    if _WEATHER_RE.search(norm) and "tiempo" not in norm or re.search(r"\b(?:como\s+esta\s+el\s+tiempo|el\s+tiempo\s+(?:hoy|manana|en))\b", norm):
+    if (_WEATHER_RE.search(norm) and "tiempo" not in norm) or re.search(
+        r"\b(?:como\s+esta\s+el\s+tiempo|el\s+tiempo\s+(?:hoy|manana|en))\b", norm
+    ):
         if _WEATHER_RE.search(norm):
             tomorrow = "manana" in norm
             city = ""
@@ -368,10 +410,15 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
     if _CLOSE_WIN_RE.search(norm):
         return DesktopAction(kind="close_window", argument="", confirmation_text="Ventana cerrada.")
 
+    # Launch allowlisted local apps OR web shortcuts from Rioplatense KB
     if m := _LAUNCH_RE.match(norm):
         target = re.sub(r"^(?:el|la|los|las)\s+", "", m.group(1).strip())
         if target in APP_ALLOWLIST:
             command, label = APP_ALLOWLIST[target]
             return DesktopAction(kind="launch_app", argument=command, confirmation_text=f"Abriendo {label}.")
+        kb = load_rioplatense_kb()
+        if target in kb.web_shortcuts:
+            url, label = kb.web_shortcuts[target]
+            return DesktopAction(kind="open_url", argument=url, confirmation_text=f"Abriendo {label}.")
 
     return None

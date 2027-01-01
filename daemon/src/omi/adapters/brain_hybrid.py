@@ -1,4 +1,4 @@
-"""Hybrid two-tier BrainPort: fast local Ollama + Obscura web browsing + Gentle Shell GPUI."""
+"""Hybrid two-tier BrainPort: Rioplatense Ollama + semantic tool router + Obscura + Gentle Shell."""
 
 from __future__ import annotations
 
@@ -7,15 +7,15 @@ import contextlib
 import json
 import logging
 import re
-import unicodedata
 import urllib.request
 from collections import deque
 from datetime import datetime
-from typing import Callable
+from typing import Any, Callable
 
 from omi.adapters.brain_gentle_shell import GentleShellBrain
 from omi.domain.models import SessionInfo
 from omi.domain.ports import DeltaCallback, WebBrowserPort
+from omi.domain.rioplatense import canonicalize_rioplatense, load_rioplatense_kb
 
 log = logging.getLogger(__name__)
 
@@ -29,54 +29,72 @@ _EXPLICIT_GS_RE = re.compile(
 
 _EXPLICIT_WEB_RE = re.compile(
     r"\b(?:"
-    r"(?:busca|buscame|buscar|googlea|averigua|investiga|consulta)\s+(?:en\s+(?:internet|la\s+web|google)\s+)?(?:sobre\s+|que\s+)?"
+    r"(?:busca|buscar|googlea|averigua|investiga|consulta)\s+(?:en\s+(?:internet|la\s+web|google)\s+)?(?:sobre\s+|que\s+)?"
     r"|(?:entra|entrar|lee|leer|revisa|navega)\s+(?:a\s+|en\s+)?(?:la\s+pagina\s+|el\s+sitio\s+|la\s+web\s+)?(?:https?://)?[a-z0-9.-]+\.[a-z]{2,}"
-    r"|(?:noticias\s+(?:de\s+|sobre\s+|hoy)|cuanto\s+(?:esta|vale|cotiza)\s+el\s+dolar|precio\s+del\s+dolar|quien\s+gano)"
+    r"|(?:noticias\s+(?:de\s+|sobre\s+|hoy)|cuanto\s+(?:esta|vale|cotiza)\s+el\s+dolar|precio\s+del\s+dolar|dolar\s+(?:hoy|blue|oficial)|quien\s+gano)"
     r")\b",
     re.IGNORECASE,
 )
 
 _URL_IN_TEXT_RE = re.compile(r"(?:https?://)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/\S*)?", re.IGNORECASE)
 
-_FAST_SYSTEM_PROMPT = (
-    "Eres Omi, asistente de voz ultrarrapido en espanol con acceso completo al sistema Ryoku, "
-    "clima en tiempo real, navegacion web con el navegador Obscura y Gentle Shell. "
-    "Responde SIEMPRE en 1 o 2 oraciones cortas, naturales y directas, sin markdown, sin listas ni bloques de codigo. "
-    "Si el usuario pregunta por hechos actuales, noticias, precios, resultados deportivos o datos de internet que no sabes, "
-    "responde SOLO: [WEB: consulta breve]. "
-    "Si el usuario pide inspeccionar archivos locales, editar codigo, correr comandos de terminal o usar Gentle Shell, "
-    "responde SOLO: [GS]"
+_PLACEHOLDER_QUERIES = frozenset(
+    {"consulta", "consulta breve", "busqueda", "query", "tu consulta", "tema", "..."}
 )
 
-
-def _strip_accents(text: str) -> str:
-    decomposed = unicodedata.normalize("NFD", text)
-    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+_SPANISH_DAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+_SPANISH_MONTHS = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
 
 
 def should_delegate_to_gentle_shell(prompt: str) -> bool:
     """Fast deterministic check for workspace/coding tasks that belong in Gentle Shell."""
-    norm = _strip_accents(prompt.lower()).strip()
+    norm = canonicalize_rioplatense(prompt)
     return bool(_EXPLICIT_GS_RE.search(norm))
 
 
 def extract_explicit_web_query(prompt: str) -> str | None:
     """Detect explicit internet search / URL read requests for ObscuraWebBrowser."""
-    norm = _strip_accents(prompt.lower()).strip()
+    if url_m := _URL_IN_TEXT_RE.search(prompt):
+        if re.search(r"\b(?:entra|entrar|lee|leé|leer|revisa|revisá|navega|pagina|página|sitio|web|abre|abrí|abrir)\b", prompt, re.IGNORECASE):
+            return url_m.group(0).rstrip(".,!?;:")
+    norm = canonicalize_rioplatense(prompt)
     if not _EXPLICIT_WEB_RE.search(norm):
         return None
-    if url_m := _URL_IN_TEXT_RE.search(prompt):
-        return url_m.group(0).rstrip(".,!?;:")
     cleaned = re.sub(
-        r"^(?:busca|buscame|buscar|googlea|averigua|investiga|consulta)\s+(?:en\s+(?:internet|la\s+web|google)\s+)?(?:sobre\s+)?",
+        r"^(?:busca|buscar|googlea|averigua|investiga|consulta)\s+(?:en\s+(?:internet|la\s+web|google)\s+)?(?:sobre\s+)?",
         "",
         norm,
     ).strip()
-    return cleaned or prompt.strip()
+    return cleaned or norm
+
+
+def _build_fast_system_prompt() -> str:
+    kb = load_rioplatense_kb()
+    now = datetime.now()
+    day_name = _SPANISH_DAYS[now.weekday()]
+    month_name = _SPANISH_MONTHS[now.month - 1]
+    now_str = f"{day_name} {now.day} de {month_name} de {now.year}, {now.hour:02d}:{now.minute:02d}"
+    return (
+        "Sos Omi, un asistente de voz ultrarrapido en espanol rioplatense (Argentina/Uruguay, usa voseo natural). "
+        f"Fecha y hora actual: {now_str}. "
+        f"Vocabulario rioplatense: {kb.glossary_prompt()}. "
+        "Responde SIEMPRE en 1 o 2 oraciones cortas, claras y habladas, sin markdown ni listas. "
+        "Tenes herramientas reales en Ryoku e internet. Si el usuario te pide una accion de sistema o web, responde SOLO con la etiqueta exacta:\n"
+        "- Buscar musica o video en YouTube: [TOOL: youtube_search soda stereo]\n"
+        "- Clima: [TOOL: weather today] o [TOOL: weather tomorrow]\n"
+        "- Estado de la PC/RAM: [TOOL: sysinfo]\n"
+        "- Brillo/luz nocturna/audio/radio/bloqueo/captura: [TOOL: brightness_down], [TOOL: brightness_up], [TOOL: nightlight_on], [TOOL: nightlight_off], [TOOL: volume_up], [TOOL: volume_down], [TOOL: mute], [TOOL: media_toggle], [TOOL: restart_audio], [TOOL: radio], [TOOL: screenshot], [TOOL: lock]\n"
+        "- Buscar noticias, precios o datos actuales en internet: [WEB: dolar blue argentina hoy]\n"
+        "- Tareas de codigo, archivos locales o Gentle Shell: [GS]\n"
+        "Nunca inventes que no tenes fecha ni acceso a internet. Usa la fecha provista arriba."
+    )
 
 
 class OllamaFastBrain:
-    """Local Ollama streaming chat adapter tuned for <100ms TTFT conversational speech."""
+    """Local Ollama streaming chat adapter tuned for <100ms TTFT Rioplatense speech."""
 
     def __init__(
         self,
@@ -125,19 +143,19 @@ class OllamaFastBrain:
         cancel_event: asyncio.Event,
         extra_context: str | None = None,
     ) -> tuple[str, str | None]:
-        """Stream a concise Spanish reply.
+        """Stream a concise Rioplatense reply.
 
-        Returns (full_text, action_tag) where action_tag is None, 'GS', or 'WEB:<query>'.
+        Returns (full_text, action_tag) where action_tag is None, 'GS', 'WEB:<q>', or 'TOOL:<name> <arg>'.
         """
-        now_str = datetime.now().strftime("%H:%M, %Y-%m-%d")
-        sys_content = f"{_FAST_SYSTEM_PROMPT} Hora local actual: {now_str}."
-        user_content = prompt
         if extra_context:
             sys_content = (
-                "Eres Omi, asistente de voz en espanol. Usa los datos web recientes provistos "
-                "para responder la pregunta del usuario en 1 o 2 oraciones claras y naturales, sin markdown ni URLs."
+                "Sos Omi, asistente de voz en espanol rioplatense (voseo natural). "
+                "Usa los datos web recientes provistos para contestar la pregunta en 1 o 2 oraciones claras y naturales, sin markdown ni URLs."
             )
             user_content = f"Pregunta del usuario: {prompt}\n\nDatos web obtenidos ahora:\n{extra_context}"
+        else:
+            sys_content = _build_fast_system_prompt()
+            user_content = prompt
 
         messages = [
             {"role": "system", "content": sys_content},
@@ -150,7 +168,7 @@ class OllamaFastBrain:
             "think": False,
             "keep_alive": self._keep_alive,
             "messages": messages,
-            "options": {"num_predict": 110, "temperature": 0.3},
+            "options": {"num_predict": 110, "temperature": 0.25},
         }
 
         loop = asyncio.get_running_loop()
@@ -187,6 +205,16 @@ class OllamaFastBrain:
         checked_prefix = extra_context is not None
         action_tag: str | None = None
 
+        def _parse_tag(text: str) -> str | None:
+            s = text.lstrip()
+            if s.startswith("[GS]"):
+                return "GS"
+            if m := re.match(r"^\[WEB:\s*([^\]]+)\]", s, re.IGNORECASE):
+                return f"WEB:{m.group(1).strip()}"
+            if m := re.match(r"^\[TOOL:\s*([^\]]+)\]", s, re.IGNORECASE):
+                return f"TOOL:{m.group(1).strip()}"
+            return None
+
         try:
             while True:
                 if cancel_event.is_set():
@@ -201,18 +229,16 @@ class OllamaFastBrain:
                     prefix_buf += item
                     stripped = prefix_buf.lstrip()
                     if stripped.startswith("["):
-                        if stripped.startswith("[GS]"):
-                            action_tag = "GS"
-                            break
                         if "]" in stripped:
                             checked_prefix = True
-                            if m := re.match(r"^\[WEB:\s*([^\]]+)\]", stripped, re.IGNORECASE):
-                                action_tag = f"WEB:{m.group(1).strip()}"
+                            tag = _parse_tag(stripped)
+                            if tag is not None:
+                                action_tag = tag
                                 break
                             chunks.append(prefix_buf)
                             on_delta(prefix_buf)
                             prefix_buf = ""
-                        elif len(stripped) > 80:
+                        elif len(stripped) > 100:
                             checked_prefix = True
                             chunks.append(prefix_buf)
                             on_delta(prefix_buf)
@@ -227,11 +253,9 @@ class OllamaFastBrain:
                     on_delta(item)
 
             if not checked_prefix and prefix_buf:
-                stripped = prefix_buf.lstrip()
-                if stripped.startswith("[GS]"):
-                    action_tag = "GS"
-                elif m := re.match(r"^\[WEB:\s*([^\]]+)\]?", stripped, re.IGNORECASE):
-                    action_tag = f"WEB:{m.group(1).strip()}"
+                tag = _parse_tag(prefix_buf)
+                if tag is not None:
+                    action_tag = tag
                 else:
                     chunks.append(prefix_buf)
                     on_delta(prefix_buf)
@@ -249,7 +273,7 @@ class OllamaFastBrain:
 
 
 class HybridVoiceBrain:
-    """Two-tier BrainPort: instant local Ollama + Obscura web search + async Gentle Shell GPUI."""
+    """Two-tier BrainPort: Rioplatense Ollama + semantic tool router + Obscura + Gentle Shell."""
 
     def __init__(
         self,
@@ -257,11 +281,13 @@ class HybridVoiceBrain:
         fast_brain: OllamaFastBrain,
         gentle_shell: GentleShellBrain,
         web_browser: WebBrowserPort | None = None,
+        tools_executor: Any = None,
         on_background_reply: Callable[[str], None] | None = None,
     ) -> None:
         self._fast = fast_brain
         self._gs = gentle_shell
         self._web = web_browser
+        self._tools = tools_executor
         self._on_background_reply = on_background_reply
         self._bg_tasks: set[asyncio.Task[None]] = set()
 
@@ -305,7 +331,7 @@ class HybridVoiceBrain:
                     cancel_event=cancel_event,
                 )
 
-        # Tier 1: Ultra-fast local Ollama streaming reply (<100ms TTFT)
+        # Tier 1: Ultra-fast local Ollama streaming reply (<100ms TTFT) + semantic tool routing
         try:
             reply, action_tag = await self._fast.ask_stream(
                 prompt,
@@ -316,10 +342,23 @@ class HybridVoiceBrain:
                 return ""
             if action_tag == "GS":
                 return self._delegate_async(prompt, session_id=session_id, on_delta=on_delta)
+            if action_tag and action_tag.startswith("TOOL:") and self._tools is not None:
+                body = action_tag[5:].strip()
+                parts = body.split(None, 1)
+                if parts:
+                    tool_name = parts[0]
+                    tool_arg = parts[1] if len(parts) > 1 else ""
+                    res = await self._tools.execute_named_tool(tool_name, tool_arg)
+                    if res and res.handled:
+                        on_delta(res.spoken_reply)
+                        return res.spoken_reply
             if action_tag and action_tag.startswith("WEB:") and self._web is not None:
+                raw_q = action_tag[4:].strip()
+                # Guard against 2B models copying a generic placeholder string.
+                clean_q = prompt if raw_q.lower() in _PLACEHOLDER_QUERIES or len(raw_q) < 2 else raw_q
                 return await self._answer_with_web(
                     prompt,
-                    query=action_tag[4:].strip() or prompt,
+                    query=clean_q,
                     on_delta=on_delta,
                     cancel_event=cancel_event,
                 )
@@ -367,7 +406,7 @@ class HybridVoiceBrain:
         on_delta: DeltaCallback,
     ) -> str:
         """Hand heavy coding work to Gentle Shell in background so voice stays instant."""
-        ack = "Listo, se lo paso a Gentle Shell."
+        ack = "Dale, se lo paso a Gentle Shell."
         on_delta(ack)
 
         async def _run_bg() -> None:
