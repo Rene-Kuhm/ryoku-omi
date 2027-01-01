@@ -192,6 +192,14 @@ class HyprlandDesktopTools:
                 ok=True,
             )
 
+        if action.kind == "capabilities":
+            return ToolResult(
+                handled=True,
+                spoken_reply=action.confirmation_text,
+                action_kind="capabilities",
+                ok=True,
+            )
+
         if action.kind == "ryoku_sysinfo":
             return await self._run_sysinfo()
 
@@ -267,12 +275,14 @@ class HyprlandDesktopTools:
             )
 
     async def _run_doctor(self) -> ToolResult:
+        """Fast (<200ms) live health check of Ryoku services plus sysinfo summary."""
         try:
-            proc_doc, proc_sys = await asyncio.gather(
+            services = ["ryoku-shell.service", "ryoku-omi.service", "pipewire.service"]
+            proc_svc, proc_sys = await asyncio.gather(
                 asyncio.create_subprocess_exec(
-                    "ryoku", "doctor", "--check",
+                    "systemctl", "--user", "is-active", *services,
                     stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL,
                 ),
                 asyncio.create_subprocess_exec(
                     "ryoku-sysinfo",
@@ -280,23 +290,27 @@ class HyprlandDesktopTools:
                     stderr=asyncio.subprocess.DEVNULL,
                 ),
             )
-            (doc_out, _), (sys_out, _) = await asyncio.gather(
-                asyncio.wait_for(proc_doc.communicate(), timeout=10.0),
-                asyncio.wait_for(proc_sys.communicate(), timeout=4.0),
+            (svc_out, _), (sys_out, _) = await asyncio.gather(
+                asyncio.wait_for(proc_svc.communicate(), timeout=3.0),
+                asyncio.wait_for(proc_sys.communicate(), timeout=3.0),
             )
+            states = [s.strip() for s in svc_out.decode("utf-8", errors="replace").splitlines() if s.strip()]
+            down = [
+                name.replace(".service", "")
+                for name, st in zip(services, states, strict=False)
+                if st != "active"
+            ]
             sys_summary = summarize_ryoku_sysinfo(sys_out.decode("utf-8", errors="replace"))
-            if proc_doc.returncode == 0:
-                reply = f"Ryoku paso la revision de salud sin errores. {sys_summary}"
+            if not down:
+                reply = f"Ryoku esta andando perfecto, todos los servicios activos. {sys_summary}"
             else:
-                out = doc_out.decode("utf-8", errors="replace").strip().splitlines()
-                hint = out[-1][:100] if out else "hay advertencias menores"
-                reply = f"Ryoku doctor reporto: {hint}. {sys_summary}"
-            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(proc_doc.returncode == 0))
+                reply = f"Atencion, servicios caidos en Ryoku: {', '.join(down)}. {sys_summary}"
+            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(not down))
         except Exception as exc:
-            log.warning("ryoku doctor failed: %s", exc)
+            log.warning("ryoku health check failed: %s", exc)
             return ToolResult(
                 handled=True,
-                spoken_reply="No pude ejecutar ryoku doctor.",
+                spoken_reply="No pude revisar el estado de Ryoku en este momento.",
                 action_kind="ryoku_doctor",
                 ok=False,
             )

@@ -28,6 +28,7 @@ Decoupled local Spanish voice assistant for **Arch + Hyprland (Ryoku) + Quickshe
 - **Service management:**
   - `systemctl --user status ryoku-omi.service`
   - `journalctl --user -u ryoku-omi.service -f`
+- **Custom Rioplatense aliases:** create `~/.config/ryoku-omi/rioplatense_custom.json` to extend hotwords, phonetic fixes, idioms, or web shortcuts.
 
 ## Extending to OpenAI Realtime (or another backend)
 

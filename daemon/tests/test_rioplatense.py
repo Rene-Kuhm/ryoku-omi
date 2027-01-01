@@ -41,6 +41,8 @@ def test_asr_phonetic_repair_and_canonicalization(raw: str, expected_contains: s
         ("Puedes abrir Show2 y buscarme un tema musical.", "open_url", "youtube.com/results?search_query=musica"),
         ("Ok. Puedes abrir ShowTube.", "open_url", "https://www.youtube.com"),
         ("Ok, revisa el sistema Ryoku si está funcionando bien.", "ryoku_doctor", ""),
+        ("No puedes navegar por Internet.", "capabilities", ""),
+        ("¿Tienes acceso a internet?", "capabilities", ""),
         ("¿Qué temperatura se doy?", "weather", "today|"),
         ("Che, poneme Soda Stereo en YouTube", "open_url", "youtube.com/results?search_query=soda+stereo"),
         ("Abrime YouTube porfa", "open_url", "https://www.youtube.com"),

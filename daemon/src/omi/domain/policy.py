@@ -171,6 +171,9 @@ _SYSINFO_RE = re.compile(
 _DOCTOR_RE = re.compile(
     r"\b(?:revisa|chequea|estado|salud)\s+(?:el\s+sistema\s+|de\s+)?ryoku\b|\bryoku\s+doctor\b"
 )
+_CAPABILITIES_RE = re.compile(
+    r"\b(?:(?:tienes|tenes|no\s+puedes|puedes)\s+(?:acceso\s+a\s+(?:internet|el\s+sistema|ryoku)|navegar\s+por\s+internet)|que\s+puedes\s+hacer)\b"
+)
 
 _NOISE_WORDS = frozenset({"oh", "ah", "eh", "hm", "hmm", "mm", "mmm", "uh", "um", "ok", "si", "no"})
 
@@ -253,6 +256,16 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
 
     if _DATE_RE.search(norm):
         return DesktopAction(kind="date", argument="", confirmation_text="")
+
+    if _CAPABILITIES_RE.search(norm):
+        return DesktopAction(
+            kind="capabilities",
+            argument="",
+            confirmation_text=(
+                "Si, tengo acceso a internet con Obscura, puedo abrir paginas y buscar en YouTube en Chrome, "
+                "consultar el clima en vivo, controlar todo Ryoku y pasarle tareas de codigo a Gentle Shell."
+            ),
+        )
 
     # Ryoku system status & health
     if _SYSINFO_RE.search(norm):
