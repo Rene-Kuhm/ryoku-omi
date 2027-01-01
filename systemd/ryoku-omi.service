@@ -9,6 +9,7 @@ WorkingDirectory=/home/tecnodespegue/Projects/ryoku-omi/daemon
 ExecStart=/home/tecnodespegue/Projects/ryoku-omi/daemon/.venv/bin/omi-daemon
 Restart=on-failure
 RestartSec=2
+TimeoutStopSec=3
 Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
 
 [Install]

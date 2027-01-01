@@ -45,16 +45,30 @@ Item {
         return Theme.dim;
     }
 
-    onActiveChanged: {
-        if (!svc)
+    function maybeAutoListen() {
+        if (!root.active || !root.svc)
             return;
+        root.svc.refreshSessions();
+        if (root.autoListen && root.svc.connected && (root.svc.state === "idle" || root.svc.state === "error")) {
+            autoListenTimer.restart();
+        }
+    }
+
+    Component.onCompleted: root.maybeAutoListen()
+
+    onActiveChanged: {
         if (active) {
-            svc.refreshSessions();
-            if (root.autoListen && svc.connected && (svc.state === "idle" || svc.state === "error")) {
-                autoListenTimer.restart();
-            }
+            root.maybeAutoListen();
         } else {
             autoListenTimer.stop();
+        }
+    }
+
+    Connections {
+        target: root.svc
+        function onConnectedChanged() {
+            if (root.svc && root.svc.connected)
+                root.maybeAutoListen();
         }
     }
 

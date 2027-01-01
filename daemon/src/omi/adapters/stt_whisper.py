@@ -10,7 +10,7 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
-_SPANISH_INITIAL_PROMPT = "Omi, asistente de voz en español. Workspace, volumen, Gentle Shell."
+_SPANISH_INITIAL_PROMPT = "Omi. Hola, Omi. Oye, Omi. Asistente Omi en español. Workspace, volumen, Gentle Shell."
 
 
 class FasterWhisperSTT:

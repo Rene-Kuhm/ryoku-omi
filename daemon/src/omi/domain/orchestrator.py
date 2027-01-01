@@ -264,11 +264,9 @@ class OmiOrchestrator:
                 continue
 
             matched, remainder = extract_wake_command(text)
+            log.info("Standby heard: %r -> wake=%s remainder=%r", text, matched, remainder)
             if not matched:
-                log.debug("Standby ignored non-wake speech: %s", text)
                 continue
-
-            log.info("Wake word matched! remainder=%r", remainder)
             self._cancel_event = asyncio.Event()
             self._stop_listen_event = asyncio.Event()
 
