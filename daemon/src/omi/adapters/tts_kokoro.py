@@ -1,16 +1,34 @@
-"""Local Kokoro-82M ONNX Spanish TTS adapter (em_alex / em_santa male voices)."""
+"""Local Kokoro-82M ONNX Spanish TTS adapter (em_alex / em_santa with es-419 Latin American phonemization)."""
 
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
+import wave
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
-from omi.adapters.tts_supertonic import float_audio_to_wav_bytes
+import numpy as np
 
 log = logging.getLogger(__name__)
+
+
+def float_audio_to_wav_bytes(samples: np.ndarray, sample_rate: int = 24000) -> bytes:
+    """Convert float32 waveform (shape (1, N) or (N,)) in [-1, 1] into 16-bit mono WAV bytes."""
+    arr = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if arr.size == 0:
+        return b""
+    clipped = np.clip(arr, -1.0, 1.0)
+    pcm16 = (clipped * 32767.0).astype("<i2").tobytes()
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm16)
+    return buf.getvalue()
 
 
 class KokoroTTS:
@@ -22,7 +40,7 @@ class KokoroTTS:
         model_path: Path,
         voices_path: Path,
         voice: str = "em_alex",
-        language: str = "es",
+        language: str = "es-419",
         speed: float = 1.05,
         cache_size: int = 64,
     ) -> None:
@@ -55,12 +73,20 @@ class KokoroTTS:
             if self._kokoro is not None:
                 return self._kokoro
             if not self._model_path.is_file() or not self._voices_path.is_file():
-                raise FileNotFoundError(f"Kokoro ONNX model files missing at {self._model_path.parent}")
+                raise FileNotFoundError(
+                    f"Kokoro ONNX model files missing at {self._model_path.parent}. "
+                    "Run ./scripts/download-models.sh to fetch them."
+                )
 
             def _load() -> Any:
                 from kokoro_onnx import Kokoro
 
-                log.info("Loading Kokoro-82M ONNX from %s (voice=%s)", self._model_path, self._voice)
+                log.info(
+                    "Loading Kokoro-82M ONNX from %s (voice=%s, lang=%s)",
+                    self._model_path,
+                    self._voice,
+                    self._language,
+                )
                 return Kokoro(str(self._model_path), str(self._voices_path))
 
             self._kokoro = await asyncio.to_thread(_load)

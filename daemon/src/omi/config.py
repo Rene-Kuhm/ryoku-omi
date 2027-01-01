@@ -31,18 +31,9 @@ class OmiConfig:
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 12
-    tts_backend: str = "kokoro"  # "kokoro" | "supertonic" | "edge" | "piper"
     kokoro_voice: str = "em_alex"
+    kokoro_lang: str = "es-419"
     kokoro_speed: float = 1.05
-    supertonic_model: str = "supertonic-3"
-    supertonic_voice: str = "M1"  # M1..M5 (male) | F1..F5 (female)
-    supertonic_steps: int = 8
-    supertonic_speed: float = 1.05
-    supertonic_threads: int = 8
-    edge_voice: str = "es-AR-TomasNeural"
-    edge_rate: str = "+8%"
-    piper_voice: str = "es_MX-ald-medium"
-    piper_model_path: Path | None = None
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "bolt-fast:latest"
     brain_mode: str = "fast"  # "fast" | "rpc" | "new_tab"
@@ -68,12 +59,6 @@ class OmiConfig:
         return self.whisper_cache_dir or (self.models_dir / "whisper")
 
     @property
-    def resolved_piper_model(self) -> Path:
-        if self.piper_model_path is not None:
-            return self.piper_model_path
-        return self.models_dir / "piper" / f"{self.piper_voice}.onnx"
-
-    @property
     def resolved_kokoro_model(self) -> Path:
         return self.models_dir / "kokoro" / "kokoro-v1.0.onnx"
 
@@ -97,22 +82,10 @@ class OmiConfig:
             cfg.socket_path = Path(env_sock)
         if env_model := os.environ.get("OMI_WHISPER_MODEL"):
             cfg.whisper_model = env_model
-        if env_tts := os.environ.get("OMI_TTS_BACKEND"):
-            if env_tts in ("kokoro", "supertonic", "edge", "piper"):
-                cfg.tts_backend = env_tts
         if env_kokoro_voice := os.environ.get("OMI_KOKORO_VOICE"):
             cfg.kokoro_voice = env_kokoro_voice
-        if env_st_voice := os.environ.get("OMI_SUPERTONIC_VOICE"):
-            cfg.supertonic_voice = env_st_voice
-        if env_st_steps := os.environ.get("OMI_SUPERTONIC_STEPS"):
-            if env_st_steps.isdigit():
-                cfg.supertonic_steps = int(env_st_steps)
-        if env_edge_voice := os.environ.get("OMI_EDGE_VOICE"):
-            cfg.edge_voice = env_edge_voice
-        if env_voice := os.environ.get("OMI_PIPER_VOICE"):
-            cfg.piper_voice = env_voice
-        if env_piper_path := os.environ.get("OMI_PIPER_MODEL_PATH"):
-            cfg.piper_model_path = Path(env_piper_path)
+        if env_kokoro_lang := os.environ.get("OMI_KOKORO_LANG"):
+            cfg.kokoro_lang = env_kokoro_lang
         if env_mode := os.environ.get("OMI_BRAIN_MODE"):
             if env_mode in ("fast", "rpc", "new_tab"):
                 cfg.brain_mode = env_mode
@@ -136,26 +109,12 @@ class OmiConfig:
             cfg.whisper_compute_type = raw["whisper_compute_type"]
         if isinstance(raw.get("whisper_cpu_threads"), int):
             cfg.whisper_cpu_threads = max(1, raw["whisper_cpu_threads"])
-        if raw.get("tts_backend") in ("kokoro", "supertonic", "edge", "piper"):
-            cfg.tts_backend = raw["tts_backend"]
         if isinstance(raw.get("kokoro_voice"), str) and raw["kokoro_voice"]:
             cfg.kokoro_voice = raw["kokoro_voice"]
+        if isinstance(raw.get("kokoro_lang"), str) and raw["kokoro_lang"]:
+            cfg.kokoro_lang = raw["kokoro_lang"]
         if isinstance(raw.get("kokoro_speed"), (int, float)):
             cfg.kokoro_speed = float(raw["kokoro_speed"])
-        if isinstance(raw.get("supertonic_voice"), str) and raw["supertonic_voice"]:
-            cfg.supertonic_voice = raw["supertonic_voice"]
-        if isinstance(raw.get("supertonic_steps"), int):
-            cfg.supertonic_steps = max(4, min(16, raw["supertonic_steps"]))
-        if isinstance(raw.get("supertonic_speed"), (int, float)):
-            cfg.supertonic_speed = float(raw["supertonic_speed"])
-        if isinstance(raw.get("edge_voice"), str) and raw["edge_voice"]:
-            cfg.edge_voice = raw["edge_voice"]
-        if isinstance(raw.get("edge_rate"), str) and raw["edge_rate"]:
-            cfg.edge_rate = raw["edge_rate"]
-        if isinstance(raw.get("piper_voice"), str):
-            cfg.piper_voice = raw["piper_voice"]
-        if isinstance(raw.get("piper_model_path"), str):
-            cfg.piper_model_path = Path(raw["piper_model_path"])
         if raw.get("brain_mode") in ("fast", "rpc", "new_tab"):
             cfg.brain_mode = raw["brain_mode"]
         if isinstance(raw.get("ollama_model"), str) and raw["ollama_model"]:

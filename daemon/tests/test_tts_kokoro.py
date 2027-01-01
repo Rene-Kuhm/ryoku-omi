@@ -1,12 +1,26 @@
-"""Unit tests for KokoroTTS adapter configuration and voice switching."""
+"""Unit tests for KokoroTTS WAV conversion, voice switching, and missing-model error."""
 
 from __future__ import annotations
 
+import io
+import wave
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from omi.adapters.tts_kokoro import KokoroTTS
+from omi.adapters.tts_kokoro import KokoroTTS, float_audio_to_wav_bytes
+
+
+def test_float_audio_to_wav_bytes_produces_valid_mono_wav() -> None:
+    samples = np.linspace(-0.5, 0.5, 2400, dtype=np.float32).reshape(1, -1)
+    wav_bytes = float_audio_to_wav_bytes(samples, sample_rate=24000)
+    assert len(wav_bytes) > 44
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+        assert wf.getnchannels() == 1
+        assert wf.getsampwidth() == 2
+        assert wf.getframerate() == 24000
+        assert wf.getnframes() == 2400
 
 
 def test_kokoro_voice_setter() -> None:

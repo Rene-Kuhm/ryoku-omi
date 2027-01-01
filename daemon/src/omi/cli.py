@@ -18,16 +18,12 @@ from omi.adapters.brain_hybrid import HybridVoiceBrain, OllamaFastBrain
 from omi.adapters.ipc_server import SocketEventBus, UnixIPCServer
 from omi.adapters.stt_whisper import FasterWhisperSTT
 from omi.adapters.tools_hyprland import HyprlandDesktopTools
-from omi.adapters.tts_edge import EdgeNeuralTTS, FallbackTTS
 from omi.adapters.tts_kokoro import KokoroTTS
-from omi.adapters.tts_piper import PiperTTS
-from omi.adapters.tts_supertonic import SupertonicTTS
 from omi.adapters.weather_open_meteo import OpenMeteoWeather
 from omi.adapters.web_obscura import ObscuraWebBrowser
 from omi.config import OmiConfig
 from omi.domain.models import AssistantState
 from omi.domain.orchestrator import OmiOrchestrator
-from omi.domain.ports import TTSPort
 
 
 async def _run_daemon(cfg: OmiConfig) -> None:
@@ -65,37 +61,13 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         tools_executor=tools,
         on_background_reply=_on_bg_gs_reply,
     )
-    piper_tts = PiperTTS(model_path=cfg.resolved_piper_model)
-    if cfg.tts_backend == "kokoro":
-        tts: TTSPort = FallbackTTS(
-            primary=KokoroTTS(
-                model_path=cfg.resolved_kokoro_model,
-                voices_path=cfg.resolved_kokoro_voices,
-                voice=cfg.kokoro_voice,
-                language=cfg.language,
-                speed=cfg.kokoro_speed,
-            ),
-            fallback=piper_tts,
-        )
-    elif cfg.tts_backend == "supertonic":
-        tts = FallbackTTS(
-            primary=SupertonicTTS(
-                model=cfg.supertonic_model,
-                voice=cfg.supertonic_voice,
-                language=cfg.language,
-                total_steps=cfg.supertonic_steps,
-                speed=cfg.supertonic_speed,
-                threads=cfg.supertonic_threads,
-            ),
-            fallback=piper_tts,
-        )
-    elif cfg.tts_backend == "edge":
-        tts = FallbackTTS(
-            primary=EdgeNeuralTTS(voice=cfg.edge_voice, rate=cfg.edge_rate),
-            fallback=piper_tts,
-        )
-    else:
-        tts = piper_tts
+    tts = KokoroTTS(
+        model_path=cfg.resolved_kokoro_model,
+        voices_path=cfg.resolved_kokoro_voices,
+        voice=cfg.kokoro_voice,
+        language=cfg.kokoro_lang,
+        speed=cfg.kokoro_speed,
+    )
     orchestrator = OmiOrchestrator(
         audio_capture=PipeWireAudioCapture(
             sample_rate=cfg.sample_rate,
@@ -132,7 +104,6 @@ async def _run_daemon(cfg: OmiConfig) -> None:
     await server.start()
     await orchestrator.refresh_sessions()
 
-    # Pre-warm STT & TTS models so turn 1 has zero cold-load latency, then start standby.
     async def _boot() -> None:
         await orchestrator.warmup()
         if cfg.hands_free:
@@ -141,7 +112,6 @@ async def _run_daemon(cfg: OmiConfig) -> None:
     boot_task = asyncio.create_task(_boot())
 
     stop_event = asyncio.Event()
-    loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop_event.set)
 
@@ -222,7 +192,7 @@ def main_ctl() -> None:
     hf_p.add_argument("enabled", choices=["on", "off"])
 
     voice_p = sub.add_parser("set-voice")
-    voice_p.add_argument("voice", help="Voice preset (e.g. M1..M5 or F1..F5 for Supertonic)")
+    voice_p.add_argument("voice", help="Kokoro voice preset (e.g. em_alex, em_santa, ef_dora)")
 
     args = parser.parse_args()
     cfg = OmiConfig.load()
