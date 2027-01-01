@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/ryoku-omi"
 PIPER_DIR="$DATA_DIR/models/piper"
 WHISPER_DIR="$DATA_DIR/models/whisper"
-VOICE="${OMI_PIPER_VOICE:-es_AR-daniela-high}"
+VOICE="${OMI_PIPER_VOICE:-es_MX-ald-medium}"
 WHISPER_MODEL="${OMI_WHISPER_MODEL:-small}"
 
 mkdir -p "$PIPER_DIR" "$WHISPER_DIR"

@@ -18,6 +18,7 @@ from omi.adapters.brain_hybrid import HybridVoiceBrain, OllamaFastBrain
 from omi.adapters.ipc_server import SocketEventBus, UnixIPCServer
 from omi.adapters.stt_whisper import FasterWhisperSTT
 from omi.adapters.tools_hyprland import HyprlandDesktopTools
+from omi.adapters.tts_edge import EdgeNeuralTTS, FallbackTTS
 from omi.adapters.tts_piper import PiperTTS
 from omi.adapters.weather_open_meteo import OpenMeteoWeather
 from omi.adapters.web_obscura import ObscuraWebBrowser
@@ -61,6 +62,15 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         tools_executor=tools,
         on_background_reply=_on_bg_gs_reply,
     )
+    piper_tts = PiperTTS(model_path=cfg.resolved_piper_model)
+    tts = (
+        FallbackTTS(
+            primary=EdgeNeuralTTS(voice=cfg.edge_voice, rate=cfg.edge_rate),
+            fallback=piper_tts,
+        )
+        if cfg.tts_backend == "edge"
+        else piper_tts
+    )
     orchestrator = OmiOrchestrator(
         audio_capture=PipeWireAudioCapture(
             sample_rate=cfg.sample_rate,
@@ -77,7 +87,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
             cpu_threads=cfg.whisper_cpu_threads,
             cache_dir=cfg.resolved_whisper_cache,
         ),
-        tts=PiperTTS(model_path=cfg.resolved_piper_model),
+        tts=tts,
         brain=brain,
         tools=tools,
         sink=bus,

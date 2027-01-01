@@ -31,7 +31,10 @@ class OmiConfig:
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 12
-    piper_voice: str = "es_AR-daniela-high"
+    tts_backend: str = "edge"  # "edge" (neural + local fallback) | "piper" (offline only)
+    edge_voice: str = "es-AR-TomasNeural"
+    edge_rate: str = "+8%"
+    piper_voice: str = "es_MX-ald-medium"
     piper_model_path: Path | None = None
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "bolt-fast:latest"
@@ -79,6 +82,11 @@ class OmiConfig:
             cfg.socket_path = Path(env_sock)
         if env_model := os.environ.get("OMI_WHISPER_MODEL"):
             cfg.whisper_model = env_model
+        if env_tts := os.environ.get("OMI_TTS_BACKEND"):
+            if env_tts in ("edge", "piper"):
+                cfg.tts_backend = env_tts
+        if env_edge_voice := os.environ.get("OMI_EDGE_VOICE"):
+            cfg.edge_voice = env_edge_voice
         if env_voice := os.environ.get("OMI_PIPER_VOICE"):
             cfg.piper_voice = env_voice
         if env_piper_path := os.environ.get("OMI_PIPER_MODEL_PATH"):
@@ -106,6 +114,12 @@ class OmiConfig:
             cfg.whisper_compute_type = raw["whisper_compute_type"]
         if isinstance(raw.get("whisper_cpu_threads"), int):
             cfg.whisper_cpu_threads = max(1, raw["whisper_cpu_threads"])
+        if raw.get("tts_backend") in ("edge", "piper"):
+            cfg.tts_backend = raw["tts_backend"]
+        if isinstance(raw.get("edge_voice"), str) and raw["edge_voice"]:
+            cfg.edge_voice = raw["edge_voice"]
+        if isinstance(raw.get("edge_rate"), str) and raw["edge_rate"]:
+            cfg.edge_rate = raw["edge_rate"]
         if isinstance(raw.get("piper_voice"), str):
             cfg.piper_voice = raw["piper_voice"]
         if isinstance(raw.get("piper_model_path"), str):
