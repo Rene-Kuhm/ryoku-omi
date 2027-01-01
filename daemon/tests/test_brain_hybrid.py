@@ -1,4 +1,4 @@
-"""Unit tests for the two-tier HybridVoiceBrain and noise utterance filter."""
+"""Unit tests for the two-tier HybridVoiceBrain, web browsing, and noise filter."""
 
 from __future__ import annotations
 
@@ -6,7 +6,11 @@ import asyncio
 
 import pytest
 
-from omi.adapters.brain_hybrid import HybridVoiceBrain, should_delegate_to_gentle_shell
+from omi.adapters.brain_hybrid import (
+    HybridVoiceBrain,
+    extract_explicit_web_query,
+    should_delegate_to_gentle_shell,
+)
 from omi.domain.models import SessionInfo
 from omi.domain.policy import is_meaningful_utterance
 
@@ -41,20 +45,57 @@ def test_gentle_shell_delegation_classifier(prompt: str, expected: bool) -> None
     assert should_delegate_to_gentle_shell(prompt) is expected
 
 
+@pytest.mark.parametrize(
+    ("prompt", "expected"),
+    [
+        ("Buscá en internet novedades de Arch Linux", "novedades de arch linux"),
+        ("¿Cuánto está el dólar hoy?", "¿cuanto esta el dolar hoy?"),
+        ("Leé la página es.wikipedia.org/wiki/Rust", "es.wikipedia.org/wiki/Rust"),
+        ("Hola, ¿me escuchás?", None),
+    ],
+)
+def test_explicit_web_query_extractor(prompt: str, expected: str | None) -> None:
+    got = extract_explicit_web_query(prompt)
+    if expected is None:
+        assert got is None
+    else:
+        assert got is not None
+        assert expected in got or got == expected
+
+
 class _StubFastBrain:
-    def __init__(self, reply: str = "Sí, te escucho perfecto.", wants_gs: bool = False) -> None:
+    def __init__(self, reply: str = "Sí, te escucho perfecto.", action_tag: str | None = None) -> None:
         self.reply = reply
-        self.wants_gs = wants_gs
-        self.calls: list[str] = []
+        self.action_tag = action_tag
+        self.calls: list[tuple[str, str | None]] = []
 
     async def warmup(self) -> None:
         return None
 
-    async def ask_stream(self, prompt: str, *, on_delta, cancel_event):
-        self.calls.append(prompt)
-        if not self.wants_gs:
+    async def ask_stream(self, prompt: str, *, on_delta, cancel_event, extra_context=None):
+        self.calls.append((prompt, extra_context))
+        if extra_context is not None:
+            ans = f"Resumen web: {extra_context[:30]}"
+            on_delta(ans)
+            return ans, None
+        if self.action_tag is None:
             on_delta(self.reply)
-        return ("" if self.wants_gs else self.reply), self.wants_gs
+            return self.reply, None
+        return "", self.action_tag
+
+
+class _StubWebBrowser:
+    def __init__(self, payload: str = "Dolar blue: venta 1200 pesos.") -> None:
+        self.payload = payload
+        self.queries: list[str] = []
+
+    async def fetch_url(self, url: str, *, max_chars: int = 2400) -> str:
+        self.queries.append(url)
+        return self.payload
+
+    async def search(self, query: str, *, max_chars: int = 2000) -> str:
+        self.queries.append(query)
+        return self.payload
 
 
 class _StubGSBrain:
@@ -73,7 +114,7 @@ class _StubGSBrain:
 async def test_fast_mode_answers_conversation_without_blocking_on_gs() -> None:
     fast = _StubFastBrain("Sí, te escucho claro.")
     gs = _StubGSBrain()
-    brain = HybridVoiceBrain(fast_brain=fast, gentle_shell=gs)
+    brain = HybridVoiceBrain(fast_brain=fast, gentle_shell=gs, web_browser=_StubWebBrowser())
 
     deltas: list[str] = []
     reply = await brain.ask(
@@ -96,6 +137,7 @@ async def test_fast_mode_delegates_coding_task_asynchronously_and_replies_instan
     brain = HybridVoiceBrain(
         fast_brain=fast,
         gentle_shell=gs,
+        web_browser=_StubWebBrowser(),
         on_background_reply=announced.append,
     )
 
@@ -113,3 +155,20 @@ async def test_fast_mode_delegates_coding_task_asynchronously_and_replies_instan
     await asyncio.sleep(0.05)
     assert gs.calls == [("Revisá los tests del repositorio", "s1", "rpc")]
     assert announced == ["Tests corregidos."]
+
+
+async def test_fast_mode_routes_web_search_via_obscura_and_summarizes() -> None:
+    fast = _StubFastBrain(action_tag="WEB:dolar hoy argentina")
+    web = _StubWebBrowser("Dolar blue: venta 1200 pesos.")
+    brain = HybridVoiceBrain(fast_brain=fast, gentle_shell=_StubGSBrain(), web_browser=web)
+
+    reply = await brain.ask(
+        "¿Cómo cerró el mercado hoy?",
+        session_id="s1",
+        mode="fast",
+        on_delta=lambda _d: None,
+        cancel_event=asyncio.Event(),
+    )
+
+    assert web.queries == ["dolar hoy argentina"]
+    assert "Dolar blue" in reply

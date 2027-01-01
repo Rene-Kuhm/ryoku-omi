@@ -18,6 +18,8 @@ from omi.adapters.ipc_server import SocketEventBus, UnixIPCServer
 from omi.adapters.stt_whisper import FasterWhisperSTT
 from omi.adapters.tools_hyprland import HyprlandDesktopTools
 from omi.adapters.tts_piper import PiperTTS
+from omi.adapters.weather_open_meteo import OpenMeteoWeather
+from omi.adapters.web_obscura import ObscuraWebBrowser
 from omi.config import OmiConfig
 from omi.domain.models import AssistantState
 from omi.domain.orchestrator import OmiOrchestrator
@@ -45,12 +47,15 @@ async def _run_daemon(cfg: OmiConfig) -> None:
 
         loop.create_task(_announce())
 
+    weather = OpenMeteoWeather()
+    web_browser = ObscuraWebBrowser()
     brain = HybridVoiceBrain(
         fast_brain=OllamaFastBrain(
             base_url=cfg.ollama_url,
             model=cfg.ollama_model,
         ),
         gentle_shell=GentleShellBrain(rpc_timeout_s=cfg.rpc_timeout_s),
+        web_browser=web_browser,
         on_background_reply=_on_bg_gs_reply,
     )
     orchestrator = OmiOrchestrator(
@@ -71,7 +76,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         ),
         tts=PiperTTS(model_path=cfg.resolved_piper_model),
         brain=brain,
-        tools=HyprlandDesktopTools(),
+        tools=HyprlandDesktopTools(weather=weather),
         sink=bus,
         language=cfg.language,
         brain_mode=cfg.brain_mode,

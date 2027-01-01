@@ -1,4 +1,4 @@
-"""Hybrid two-tier BrainPort: ultra-fast local Ollama voice + async Gentle Shell GPUI delegation."""
+"""Hybrid two-tier BrainPort: fast local Ollama + Obscura web browsing + Gentle Shell GPUI."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import Callable
 
 from omi.adapters.brain_gentle_shell import GentleShellBrain
 from omi.domain.models import SessionInfo
-from omi.domain.ports import DeltaCallback
+from omi.domain.ports import DeltaCallback, WebBrowserPort
 
 log = logging.getLogger(__name__)
 
@@ -27,11 +27,25 @@ _EXPLICIT_GS_RE = re.compile(
     re.IGNORECASE,
 )
 
+_EXPLICIT_WEB_RE = re.compile(
+    r"\b(?:"
+    r"(?:busca|buscame|buscar|googlea|averigua|investiga|consulta)\s+(?:en\s+(?:internet|la\s+web|google)\s+)?(?:sobre\s+|que\s+)?"
+    r"|(?:entra|entrar|lee|leer|revisa|navega)\s+(?:a\s+|en\s+)?(?:la\s+pagina\s+|el\s+sitio\s+|la\s+web\s+)?(?:https?://)?[a-z0-9.-]+\.[a-z]{2,}"
+    r"|(?:noticias\s+(?:de\s+|sobre\s+|hoy)|cuanto\s+(?:esta|vale|cotiza)\s+el\s+dolar|precio\s+del\s+dolar|quien\s+gano)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_URL_IN_TEXT_RE = re.compile(r"(?:https?://)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/\S*)?", re.IGNORECASE)
+
 _FAST_SYSTEM_PROMPT = (
-    "Eres Omi, asistente de voz ultrarrapido en espanol. "
+    "Eres Omi, asistente de voz ultrarrapido en espanol con acceso completo al sistema Ryoku, "
+    "clima en tiempo real, navegacion web con el navegador Obscura y Gentle Shell. "
     "Responde SIEMPRE en 1 o 2 oraciones cortas, naturales y directas, sin markdown, sin listas ni bloques de codigo. "
-    "Si el usuario pide inspeccionar archivos, editar codigo, correr comandos, git o usar Gentle Shell, "
-    "responde exactamente: [GS]"
+    "Si el usuario pregunta por hechos actuales, noticias, precios, resultados deportivos o datos de internet que no sabes, "
+    "responde SOLO: [WEB: consulta breve]. "
+    "Si el usuario pide inspeccionar archivos locales, editar codigo, correr comandos de terminal o usar Gentle Shell, "
+    "responde SOLO: [GS]"
 )
 
 
@@ -44,6 +58,21 @@ def should_delegate_to_gentle_shell(prompt: str) -> bool:
     """Fast deterministic check for workspace/coding tasks that belong in Gentle Shell."""
     norm = _strip_accents(prompt.lower()).strip()
     return bool(_EXPLICIT_GS_RE.search(norm))
+
+
+def extract_explicit_web_query(prompt: str) -> str | None:
+    """Detect explicit internet search / URL read requests for ObscuraWebBrowser."""
+    norm = _strip_accents(prompt.lower()).strip()
+    if not _EXPLICIT_WEB_RE.search(norm):
+        return None
+    if url_m := _URL_IN_TEXT_RE.search(prompt):
+        return url_m.group(0).rstrip(".,!?;:")
+    cleaned = re.sub(
+        r"^(?:busca|buscame|buscar|googlea|averigua|investiga|consulta)\s+(?:en\s+(?:internet|la\s+web|google)\s+)?(?:sobre\s+)?",
+        "",
+        norm,
+    ).strip()
+    return cleaned or prompt.strip()
 
 
 class OllamaFastBrain:
@@ -94,13 +123,26 @@ class OllamaFastBrain:
         *,
         on_delta: DeltaCallback,
         cancel_event: asyncio.Event,
-    ) -> tuple[str, bool]:
-        """Stream a concise Spanish reply. Returns (full_text, wants_gentle_shell)."""
+        extra_context: str | None = None,
+    ) -> tuple[str, str | None]:
+        """Stream a concise Spanish reply.
+
+        Returns (full_text, action_tag) where action_tag is None, 'GS', or 'WEB:<query>'.
+        """
         now_str = datetime.now().strftime("%H:%M, %Y-%m-%d")
+        sys_content = f"{_FAST_SYSTEM_PROMPT} Hora local actual: {now_str}."
+        user_content = prompt
+        if extra_context:
+            sys_content = (
+                "Eres Omi, asistente de voz en espanol. Usa los datos web recientes provistos "
+                "para responder la pregunta del usuario en 1 o 2 oraciones claras y naturales, sin markdown ni URLs."
+            )
+            user_content = f"Pregunta del usuario: {prompt}\n\nDatos web obtenidos ahora:\n{extra_context}"
+
         messages = [
-            {"role": "system", "content": f"{_FAST_SYSTEM_PROMPT} Hora local actual: {now_str}."},
+            {"role": "system", "content": sys_content},
             *list(self._history),
-            {"role": "user", "content": prompt},
+            {"role": "user", "content": user_content},
         ]
         payload = {
             "model": self._model,
@@ -108,7 +150,7 @@ class OllamaFastBrain:
             "think": False,
             "keep_alive": self._keep_alive,
             "messages": messages,
-            "options": {"num_predict": 96, "temperature": 0.35},
+            "options": {"num_predict": 110, "temperature": 0.3},
         }
 
         loop = asyncio.get_running_loop()
@@ -142,8 +184,8 @@ class OllamaFastBrain:
         worker = asyncio.create_task(asyncio.to_thread(_reader))
         chunks: list[str] = []
         prefix_buf = ""
-        checked_prefix = False
-        wants_gs = False
+        checked_prefix = extra_context is not None
+        action_tag: str | None = None
 
         try:
             while True:
@@ -158,12 +200,25 @@ class OllamaFastBrain:
                 if not checked_prefix:
                     prefix_buf += item
                     stripped = prefix_buf.lstrip()
-                    if len(stripped) < 4 and stripped.startswith("["):
+                    if stripped.startswith("["):
+                        if stripped.startswith("[GS]"):
+                            action_tag = "GS"
+                            break
+                        if "]" in stripped:
+                            checked_prefix = True
+                            if m := re.match(r"^\[WEB:\s*([^\]]+)\]", stripped, re.IGNORECASE):
+                                action_tag = f"WEB:{m.group(1).strip()}"
+                                break
+                            chunks.append(prefix_buf)
+                            on_delta(prefix_buf)
+                            prefix_buf = ""
+                        elif len(stripped) > 80:
+                            checked_prefix = True
+                            chunks.append(prefix_buf)
+                            on_delta(prefix_buf)
+                            prefix_buf = ""
                         continue
                     checked_prefix = True
-                    if stripped.startswith("[GS]"):
-                        wants_gs = True
-                        break
                     chunks.append(prefix_buf)
                     on_delta(prefix_buf)
                     prefix_buf = ""
@@ -172,36 +227,41 @@ class OllamaFastBrain:
                     on_delta(item)
 
             if not checked_prefix and prefix_buf:
-                if prefix_buf.lstrip().startswith("[GS]"):
-                    wants_gs = True
+                stripped = prefix_buf.lstrip()
+                if stripped.startswith("[GS]"):
+                    action_tag = "GS"
+                elif m := re.match(r"^\[WEB:\s*([^\]]+)\]?", stripped, re.IGNORECASE):
+                    action_tag = f"WEB:{m.group(1).strip()}"
                 else:
                     chunks.append(prefix_buf)
                     on_delta(prefix_buf)
         finally:
-            if wants_gs or cancel_event.is_set():
+            if action_tag is not None or cancel_event.is_set():
                 worker.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await worker
 
         full_text = "".join(chunks).strip()
-        if not wants_gs and full_text and not cancel_event.is_set():
+        if action_tag is None and full_text and not cancel_event.is_set():
             self._history.append({"role": "user", "content": prompt})
             self._history.append({"role": "assistant", "content": full_text})
-        return full_text, wants_gs
+        return full_text, action_tag
 
 
 class HybridVoiceBrain:
-    """Two-tier BrainPort: instant local Ollama voice + async Gentle Shell GPUI."""
+    """Two-tier BrainPort: instant local Ollama + Obscura web search + async Gentle Shell GPUI."""
 
     def __init__(
         self,
         *,
         fast_brain: OllamaFastBrain,
         gentle_shell: GentleShellBrain,
+        web_browser: WebBrowserPort | None = None,
         on_background_reply: Callable[[str], None] | None = None,
     ) -> None:
         self._fast = fast_brain
         self._gs = gentle_shell
+        self._web = web_browser
         self._on_background_reply = on_background_reply
         self._bg_tasks: set[asyncio.Task[None]] = set()
 
@@ -234,17 +294,35 @@ class HybridVoiceBrain:
         if should_delegate_to_gentle_shell(prompt):
             return self._delegate_async(prompt, session_id=session_id, on_delta=on_delta)
 
+        # Explicit web search / URL fetch via Obscura headless browser
+        if self._web is not None:
+            web_q = extract_explicit_web_query(prompt)
+            if web_q:
+                return await self._answer_with_web(
+                    prompt,
+                    query=web_q,
+                    on_delta=on_delta,
+                    cancel_event=cancel_event,
+                )
+
         # Tier 1: Ultra-fast local Ollama streaming reply (<100ms TTFT)
         try:
-            reply, wants_gs = await self._fast.ask_stream(
+            reply, action_tag = await self._fast.ask_stream(
                 prompt,
                 on_delta=on_delta,
                 cancel_event=cancel_event,
             )
             if cancel_event.is_set():
                 return ""
-            if wants_gs:
+            if action_tag == "GS":
                 return self._delegate_async(prompt, session_id=session_id, on_delta=on_delta)
+            if action_tag and action_tag.startswith("WEB:") and self._web is not None:
+                return await self._answer_with_web(
+                    prompt,
+                    query=action_tag[4:].strip() or prompt,
+                    on_delta=on_delta,
+                    cancel_event=cancel_event,
+                )
             return reply
         except Exception as exc:
             log.warning("Fast Ollama brain unavailable, falling back to Gentle Shell: %s", exc)
@@ -255,6 +333,31 @@ class HybridVoiceBrain:
                 on_delta=on_delta,
                 cancel_event=cancel_event,
             )
+
+    async def _answer_with_web(
+        self,
+        prompt: str,
+        *,
+        query: str,
+        on_delta: DeltaCallback,
+        cancel_event: asyncio.Event,
+    ) -> str:
+        assert self._web is not None
+        log.info("Searching web via Obscura/feeds for: %r", query)
+        context = await self._web.search(query)
+        if cancel_event.is_set():
+            return ""
+        if not context:
+            msg = "No encontre informacion actualizada en internet para esa consulta."
+            on_delta(msg)
+            return msg
+        reply, _ = await self._fast.ask_stream(
+            prompt,
+            on_delta=on_delta,
+            cancel_event=cancel_event,
+            extra_context=context,
+        )
+        return reply
 
     def _delegate_async(
         self,

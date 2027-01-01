@@ -55,6 +55,22 @@ class TTSPort(Protocol):
         ...
 
 
+class WeatherPort(Protocol):
+    async def get_summary(self, *, city: str | None = None, tomorrow: bool = False) -> str:
+        """Return a natural Spanish weather summary for local IP or a named city."""
+        ...
+
+
+class WebBrowserPort(Protocol):
+    async def fetch_url(self, url: str, *, max_chars: int = 2400) -> str:
+        """Render and extract clean text/markdown from a URL via headless browser."""
+        ...
+
+    async def search(self, query: str, *, max_chars: int = 2000) -> str:
+        """Search live Spanish web/news/reference sources without CAPTCHAs."""
+        ...
+
+
 class BrainPort(Protocol):
     async def list_sessions(self) -> list[SessionInfo]:
         """Return currently available agent sessions."""

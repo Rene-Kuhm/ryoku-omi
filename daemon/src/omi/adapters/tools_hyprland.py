@@ -1,4 +1,4 @@
-"""Safe Hyprland, WirePlumber, and MPRIS media desktop tools adapter."""
+"""Safe Ryoku, Hyprland, WirePlumber, MPRIS media, and Open-Meteo weather tools adapter."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from datetime import datetime
 
 from omi.domain.models import DesktopAction, ToolResult
 from omi.domain.policy import parse_desktop_action
+from omi.domain.ports import WeatherPort
 
 log = logging.getLogger(__name__)
 
@@ -15,6 +16,24 @@ _SPANISH_DAYS = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", 
 _SPANISH_MONTHS = (
     "enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+# Commands launched detached so interactive/UI Ryoku helpers never block the daemon
+_DETACHED_BINARIES = frozenset(
+    {
+        "ryoku-shell",
+        "ryoku-cmd-ryoshot",
+        "ryoku-cmd-record",
+        "ryoku-cmd-ocr",
+        "ryoku-cmd-color-picker",
+        "ryoku-cmd-qr-scan",
+        "ryoku-cmd-songrec",
+        "ryoku-cmd-radio",
+        "ryoku-cmd-pin",
+        "ryoku-cmd-present",
+        "ryoku-cmd-calc",
+        "ryoku-app",
+    }
 )
 
 
@@ -40,16 +59,63 @@ def build_command_for_action(action: DesktopAction) -> list[str] | None:
         return ["hyprctl", "dispatch", "killactive"]
     if action.kind == "launch_app":
         return ["hyprctl", "dispatch", "exec", action.argument]
+    if action.kind == "ryoku_brightness":
+        return ["ryoku-cmd-brightness", action.argument]
+    if action.kind == "ryoku_nightlight":
+        return ["ryoku-cmd-nightlight", action.argument] if action.argument else ["ryoku-cmd-nightlight"]
+    if action.kind == "ryoku_gamemode":
+        return ["ryoku-cmd-game-mode", action.argument]
+    if action.kind == "ryoku_caffeine":
+        return ["ryoku-cmd-caffeine", action.argument]
+    if action.kind == "ryoku_bluetooth":
+        return ["ryoku-bluetooth-power", action.argument]
+    if action.kind == "ryoku_cmd":
+        parts = [p for p in action.argument.split("|") if p]
+        return parts or None
     return None
 
 
+def summarize_ryoku_sysinfo(raw_stdout: str) -> str:
+    """Format ryoku-sysinfo's positional line output into concise spoken Spanish."""
+    lines = [line.strip() for line in raw_stdout.splitlines()]
+    # Positional format verified from /usr/bin/ryoku-sysinfo:
+    # 0=user, 1=host, 2=os, 3=arch, 4=kernel, 5=shell, 6=cpu, 7=cores, 8=gpu, 9=gpu2,
+    # 10=ram, 11=ram_pct, 12=disk, 13=disk_pct, 14=uptime
+    ram = lines[10] if len(lines) > 10 else ""
+    ram_pct = lines[11] if len(lines) > 11 else ""
+    disk = lines[12] if len(lines) > 12 else ""
+    disk_pct = lines[13] if len(lines) > 13 else ""
+    uptime = lines[14] if len(lines) > 14 else ""
+    parts = []
+    if ram:
+        parts.append(f"memoria RAM en {ram} ({ram_pct} por ciento)" if ram_pct else f"memoria RAM en {ram}")
+    if disk:
+        parts.append(f"disco en {disk} ({disk_pct} por ciento)" if disk_pct else f"disco en {disk}")
+    if uptime:
+        parts.append(f"encendido hace {uptime}")
+    if not parts:
+        return "El sistema Ryoku esta funcionando normalmente."
+    return "Tu sistema tiene " + ", ".join(parts) + "."
+
+
 class HyprlandDesktopTools:
-    """Executes policy-approved Hyprland, PipeWire, and playerctl actions without a shell."""
+    """Executes policy-approved Ryoku, Hyprland, PipeWire, playerctl, and weather actions."""
+
+    def __init__(self, *, weather: WeatherPort | None = None) -> None:
+        self._weather = weather
 
     async def try_execute(self, utterance: str) -> ToolResult | None:
         action = parse_desktop_action(utterance)
         if action is None:
             return None
+
+        if action.kind == "weather" and self._weather is not None:
+            when, _, city = action.argument.partition("|")
+            summary = await self._weather.get_summary(
+                city=city or None,
+                tomorrow=(when == "tomorrow"),
+            )
+            return ToolResult(handled=True, spoken_reply=summary, action_kind="weather", ok=True)
 
         if action.kind == "time":
             now = datetime.now()
@@ -71,23 +137,43 @@ class HyprlandDesktopTools:
                 ok=True,
             )
 
+        if action.kind == "ryoku_sysinfo":
+            return await self._run_sysinfo()
+
+        if action.kind == "ryoku_doctor":
+            return await self._run_doctor()
+
         argv = build_command_for_action(action)
         if argv is None:
             return None
 
         try:
+            if argv[0] in _DETACHED_BINARIES:
+                await asyncio.create_subprocess_exec(
+                    *argv,
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return ToolResult(
+                    handled=True,
+                    spoken_reply=action.confirmation_text,
+                    action_kind=action.kind,
+                    ok=True,
+                )
+
             proc = await asyncio.create_subprocess_exec(
                 *argv,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
-            _stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=5.0)
+            _stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=6.0)
             if proc.returncode != 0:
                 err = stderr.decode("utf-8", errors="replace").strip()
                 log.warning("Desktop tool %s failed: %s", argv, err)
                 return ToolResult(
                     handled=True,
-                    spoken_reply="No pude ejecutar esa accion en el escritorio.",
+                    spoken_reply="No pude ejecutar esa accion en Ryoku.",
                     action_kind=action.kind,
                     ok=False,
                 )
@@ -103,5 +189,50 @@ class HyprlandDesktopTools:
                 handled=True,
                 spoken_reply="Hubo un error al ejecutar la accion local.",
                 action_kind=action.kind,
+                ok=False,
+            )
+
+    async def _run_sysinfo(self) -> ToolResult:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "ryoku-sysinfo",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=4.0)
+            reply = summarize_ryoku_sysinfo(stdout.decode("utf-8", errors="replace"))
+            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_sysinfo", ok=True)
+        except Exception as exc:
+            log.warning("ryoku-sysinfo failed: %s", exc)
+            return ToolResult(
+                handled=True,
+                spoken_reply="No pude leer el estado del sistema.",
+                action_kind="ryoku_sysinfo",
+                ok=False,
+            )
+
+    async def _run_doctor(self) -> ToolResult:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "ryoku",
+                "doctor",
+                "--check",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=10.0)
+            if proc.returncode == 0:
+                reply = "Ryoku paso la revision de salud sin problemas."
+            else:
+                out = stdout.decode("utf-8", errors="replace").strip().splitlines()
+                hint = out[-1][:120] if out else "revisa la terminal para el detalle"
+                reply = f"Ryoku doctor detecto advertencias: {hint}."
+            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(proc.returncode == 0))
+        except Exception as exc:
+            log.warning("ryoku doctor failed: %s", exc)
+            return ToolResult(
+                handled=True,
+                spoken_reply="No pude ejecutar ryoku doctor.",
+                action_kind="ryoku_doctor",
                 ok=False,
             )

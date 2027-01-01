@@ -19,7 +19,8 @@ Branch: `feat/omi-voice-assistant`
 - [x] **T4** (S5) — Install `ryoku-omi.service`, `ryoku-shell.service` `RYOSTORE_PLUGINS_DIR` drop-in, enable `omi` in `~/.config/ryoku/plugins.json`, and bind `SUPER + ALT + D` in `~/.config/hypr/user.lua` (preserving Ryoku's `SUPER + D` Maximise bind) | Route: inline | Commit: recorded on branch
 - [x] **T5** (S1-S5) — Verify daemon unit tests (31 passed), IPC round-trip, Piper->Whisper Spanish smoke check, Gentle Shell live session listing, `discover.sh`, live `ryoku-omi.service` / `ryoku-shell.service`, and Hyprland bind | Route: inline | Commit: 4ef67cd
 - [x] **T6** (S1, S2, S4, S5) — Replace static RMS threshold with real-time neural Silero VAD (32ms frames, 350ms pre-roll, 0.65s silence cutoff), pre-warm Whisper + Piper at startup (`local_files_only=True`), add sentence-streaming TTS (`SentenceBuffer` + concurrent speech worker), add hands-free `"Omi, ..."` wake-word standby + 6s conversational follow-up window + audio chimes + expanded media/mic/workspace local orders + Quickshell `Omi: Auto` toggle | Route: inline | Commit: 0963259
-- [x] **T7** (S1, S2, S3, S5) — Add two-tier `HybridVoiceBrain` (`OllamaFastBrain` with local `bolt-fast:latest` ~88ms TTFT + async `GentleShellBrain` delegation), switch default Whisper to `base` (~219ms), tighten VAD silence cutoff to `0.48s`, filter 1-syllable noise artifacts, add 0ms local time/date intents, pre-warm Ollama at startup, and add `Rapido+GS / GS RPC / GS Tab` cycle button in Quickshell | Route: inline | Commit: recorded on branch
+- [x] **T7** (S1, S2, S3, S5) — Add two-tier `HybridVoiceBrain` (`OllamaFastBrain` with local `bolt-fast:latest` ~88ms TTFT + async `GentleShellBrain` delegation), switch default Whisper to `base` (~219ms), tighten VAD silence cutoff to `0.48s`, filter 1-syllable noise artifacts, add 0ms local time/date intents, pre-warm Ollama at startup, and add `Rapido+GS / GS RPC / GS Tab` cycle button in Quickshell | Route: inline | Commit: 94a8d90
+- [x] **T8** (S1, S4) — Expand Omi with full allowlisted Ryoku system control (`ryoku-shell`, `ryoku-cmd-*`, `ryoku-bluetooth-power`, `ryoku-sysinfo`, `ryoku doctor`), live Spanish weather via Open-Meteo + `ipwho.is` (`weather_open_meteo.py`), and headless web browsing via local Obscura Rust browser + open Spanish feeds (`web_obscura.py` + `[WEB:]` routing in `HybridVoiceBrain`) | Route: inline | Commit: recorded on branch
 
 ## Log
 
@@ -28,3 +29,7 @@ Branch: `feat/omi-voice-assistant`
 - **L3:** User answers: A1 = "100% local en español (Faster-Whisper + Piper) — gratis, privado y listo para sumar Realtime después"; A2 = "gentle shell gpui"; A3 = "Toggle con atajo en Hyprland (ej. Super + D) vía ryoku-shell plugin".
 - **L4:** "necesitamos mejorar para que sea mas rapido y fluido que me conteste enseguida y en lo posible que si doy una orden lo haga sin tener que yo tocar un boton"
 - **L5:** "necesito que me conteste mas rapido"
+- **L6:** "hay alguna forma de activar omi sin tener que apretar el boton escuchar"
+- **L7:** "omi no entiende lo que le pregunto me contesta cualquier cosa"
+- **L8:** "sigue respondiendo mal" (root cause found: ALC897 Rear Mic had +60 dB gain with 11.30% clipping; lowered to Boost=1 Capture=50 -> 0.00% clipping)
+- **L9:** "escucha necesito que tenga acceso a ryoku entero y que tenga acceso a datos metereologicos y que pueda navegar por internet tambien si necesita un navegador para hacerlo hay un proyecto creado en lenguaje blood"
