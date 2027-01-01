@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import urllib.parse
 from datetime import datetime
 
@@ -35,8 +37,11 @@ _DETACHED_BINARIES = frozenset(
         "ryoku-cmd-calc",
         "ryoku-app",
         "google-chrome-stable",
+        "gentle-shell-gpui",
     }
 )
+
+_SAFE_WS_NAME_RE = re.compile(r"^[a-zA-Z0-9._-]{1,40}$")
 
 
 def build_command_for_action(action: DesktopAction) -> list[str] | None:
@@ -66,6 +71,25 @@ def build_command_for_action(action: DesktopAction) -> list[str] | None:
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return None
         return ["google-chrome-stable", action.argument]
+    if action.kind == "gs_new_agent":
+        return ["gentle-shell-gpui", "--tab", "a"]
+    if action.kind == "gs_new_terminal":
+        return ["gentle-shell-gpui", "--tab", "t"]
+    if action.kind == "gs_new_agent_prompt":
+        return ["gentle-shell-gpui", "-p", action.argument] if action.argument.strip() else None
+    if action.kind == "gs_open_url":
+        parsed = urllib.parse.urlparse(action.argument)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return None
+        return ["gentle-shell-gpui", "--open-url", action.argument]
+    if action.kind == "gs_create_workspace":
+        if not _SAFE_WS_NAME_RE.match(action.argument):
+            return None
+        return ["gentle-shell-gpui", "workspace", "create", action.argument]
+    if action.kind == "gs_switch_workspace":
+        if not _SAFE_WS_NAME_RE.match(action.argument):
+            return None
+        return ["gentle-shell-gpui", "workspace", "switch", action.argument]
     if action.kind == "ryoku_brightness":
         return ["ryoku-cmd-brightness", action.argument]
     if action.kind == "ryoku_nightlight":
@@ -125,6 +149,27 @@ class HyprlandDesktopTools:
             return await self.execute_action(DesktopAction(kind="ryoku_sysinfo"))
         if key == "doctor":
             return await self.execute_action(DesktopAction(kind="ryoku_doctor"))
+        if key == "gs_new_agent":
+            if val:
+                return await self.execute_action(
+                    DesktopAction(kind="gs_new_agent_prompt", argument=val, confirmation_text="Abriendo un agente nuevo en Gentle Shell.")
+                )
+            return await self.execute_action(
+                DesktopAction(kind="gs_new_agent", confirmation_text="Abriendo una pestana de agente nueva en Gentle Shell.")
+            )
+        if key == "gs_new_terminal":
+            return await self.execute_action(
+                DesktopAction(kind="gs_new_terminal", confirmation_text="Abriendo una terminal nueva en Gentle Shell.")
+            )
+        if key == "gs_workspaces":
+            return await self.execute_action(DesktopAction(kind="gs_workspaces"))
+        if key == "gs_sessions":
+            return await self.execute_action(DesktopAction(kind="gs_sessions"))
+        if key == "gs_open_url" and val:
+            url = val if val.startswith(("http://", "https://")) else f"https://{val}"
+            return await self.execute_action(
+                DesktopAction(kind="gs_open_url", argument=url, confirmation_text="Abriendo la pagina en Gentle Shell.")
+            )
         if key == "youtube_search" and val:
             url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(val)
             return await self.execute_action(
@@ -205,6 +250,12 @@ class HyprlandDesktopTools:
 
         if action.kind == "ryoku_doctor":
             return await self._run_doctor()
+
+        if action.kind == "gs_workspaces":
+            return await self._run_gs_workspaces()
+
+        if action.kind == "gs_sessions":
+            return await self._run_gs_sessions()
 
         argv = build_command_for_action(action)
         if argv is None:
@@ -314,3 +365,41 @@ class HyprlandDesktopTools:
                 action_kind="ryoku_doctor",
                 ok=False,
             )
+
+    async def _run_gs_workspaces(self) -> ToolResult:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gentle-shell-gpui", "workspace", "list", "--json",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=5.0)
+            items = json.loads(stdout.decode("utf-8", errors="replace") or "[]")
+            if not items:
+                return ToolResult(handled=True, spoken_reply="No hay workspaces activos en Gentle Shell.", action_kind="gs_workspaces", ok=True)
+            active = next((w for w in items if w.get("active")), items[0])
+            names = ", ".join(str(w.get("name", "?")) for w in items)
+            tabs = active.get("tabs", 0)
+            reply = f"En Gentle Shell tenes {len(items)} workspace: {names}. El activo es {active.get('name')} con {tabs} pestanas."
+            return ToolResult(handled=True, spoken_reply=reply, action_kind="gs_workspaces", ok=True)
+        except Exception as exc:
+            log.warning("gentle-shell-gpui workspace list failed: %s", exc)
+            return ToolResult(handled=True, spoken_reply="No pude consultar los workspaces de Gentle Shell.", action_kind="gs_workspaces", ok=False)
+
+    async def _run_gs_sessions(self) -> ToolResult:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gentle-shell-server", "list", "--json",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=5.0)
+            items = json.loads(stdout.decode("utf-8", errors="replace") or "[]")
+            if not items:
+                return ToolResult(handled=True, spoken_reply="No hay sesiones abiertas en Gentle Shell.", action_kind="gs_sessions", ok=True)
+            working = sum(1 for s in items if s.get("state") == "working")
+            reply = f"Tenes {len(items)} sesiones en Gentle Shell, {working} trabajando ahora."
+            return ToolResult(handled=True, spoken_reply=reply, action_kind="gs_sessions", ok=True)
+        except Exception as exc:
+            log.warning("gentle-shell-server list failed: %s", exc)
+            return ToolResult(handled=True, spoken_reply="No pude listar las sesiones de Gentle Shell.", action_kind="gs_sessions", ok=False)

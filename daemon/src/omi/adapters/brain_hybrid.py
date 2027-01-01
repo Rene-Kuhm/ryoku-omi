@@ -85,12 +85,13 @@ def _build_fast_system_prompt() -> str:
         "Nunca digas que no tenes acceso a internet, a la fecha ni al sistema. "
         "Responde SIEMPRE en 1 o 2 oraciones cortas, claras y utiles, sin markdown ni listas. "
         "Si corresponde ejecutar una accion, responde SOLO con la etiqueta exacta:\n"
-        "- Buscar musica o video en YouTube: [TOOL: youtube_search soda stereo]\n"
+        "- Abrir pagina o YouTube: [TOOL: open_url https://www.youtube.com] o [TOOL: youtube_search soda stereo]\n"
+        "- Controlar Gentle Shell GPUI: [TOOL: gs_new_agent], [TOOL: gs_new_terminal], [TOOL: gs_workspaces], [TOOL: gs_sessions], [TOOL: gs_open_url https://github.com]\n"
         "- Clima: [TOOL: weather today] o [TOOL: weather tomorrow]\n"
         "- Estado o salud de la PC/Ryoku: [TOOL: sysinfo] o [TOOL: doctor]\n"
         "- Controles Ryoku: [TOOL: brightness_down], [TOOL: brightness_up], [TOOL: nightlight_on], [TOOL: nightlight_off], [TOOL: volume_up], [TOOL: volume_down], [TOOL: mute], [TOOL: media_toggle], [TOOL: restart_audio], [TOOL: radio], [TOOL: screenshot], [TOOL: lock]\n"
         "- Buscar noticias, precios o datos actuales en internet: [WEB: dolar blue argentina hoy]\n"
-        "- Tareas de codigo, archivos locales o pedirle algo a Gentle Shell: [GS]"
+        "- Tareas de codigo, archivos locales o pedirle algo a un agente de Gentle Shell: [GS]"
     )
 
 

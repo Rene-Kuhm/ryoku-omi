@@ -82,6 +82,32 @@ _POLITE_PREFIX_RE = re.compile(
     r"^(?:puedes|me\s+puedes|podrias|me\s+podrias|quiero\s+que|necesito\s+que|te\s+pido\s+que)\s+"
 )
 
+# Gentle Shell GPUI direct control intents
+_GS_NEW_AGENT_PROMPT_RE = re.compile(
+    r"\b(?:abre|abrir|crea|crear|inicia|iniciar|pon|poner)\s+(?:un\s+)?(?:nuevo\s+)?(?:agente|pestana\s+de\s+agente|tab\s+de\s+agente)(?:\s+nuevo)?(?:\s+en\s+gentle\s*shell)?\s+(?:para|con|que)\s+(.+)$"
+)
+_GS_NEW_AGENT_RE = re.compile(
+    r"\b(?:(?:abre|abrir|crea|crear|inicia|iniciar|pon|poner)\s+(?:un\s+)?(?:nuevo\s+)?(?:agente|pestana\s+de\s+agente|tab\s+de\s+agente)(?:\s+nuevo)?(?:\s+en\s+gentle\s*shell)?|nuevo\s+agente(?:\s+en\s+gentle\s*shell)?)\b"
+)
+_GS_NEW_TERMINAL_RE = re.compile(
+    r"\b(?:(?:abre|abrir|crea|crear|pon|poner)\s+(?:una\s+)?(?:nueva\s+)?(?:terminal|pestana\s+de\s+terminal|tab\s+de\s+terminal)(?:\s+nueva)?\s+en\s+gentle\s*shell|nueva\s+terminal\s+en\s+gentle\s*shell)\b"
+)
+_GS_WORKSPACES_RE = re.compile(
+    r"\b(?:(?:que|cuales|lista|listar|muestra|mostrar)\s+(?:los\s+)?workspaces?\s+(?:tengo\s+)?(?:en|de)\s+gentle\s*shell|en\s+que\s+workspace\s+estoy\s+en\s+gentle\s*shell)\b"
+)
+_GS_CREATE_WS_RE = re.compile(
+    r"\b(?:crea|crear)\s+(?:un\s+)?workspace\s+(?:llamado\s+)?([\w.-]+)\s+en\s+gentle\s*shell\b"
+)
+_GS_SWITCH_WS_RE = re.compile(
+    r"\b(?:cambia|cambiar|pasa|pasar|ir)\s+(?:al?\s+)?workspace\s+([\w.-]+)\s+en\s+gentle\s*shell\b"
+)
+_GS_SESSIONS_RE = re.compile(
+    r"\b(?:(?:que|cuales|lista|listar|muestra|mostrar)\s+(?:las\s+|los\s+)?(?:sesiones|agentes)\s+(?:tengo\s+)?(?:abiertos?|abiertas?|activos?|activas?)?\s*(?:en|de)?\s*gentle\s*shell|que\s+agentes\s+tengo\s+abiertos)\b"
+)
+_GS_OPEN_SITE_RE = re.compile(
+    r"\b(?:abre|abrir)\s+(.+?)\s+en\s+gentle\s*shell\b"
+)
+
 # YouTube & browser search intents (Rioplatense-friendly: "puedes abrir youtube y busca...", "pon X en youtube")
 _YOUTUBE_AND_SEARCH_RE = re.compile(
     r"\b(?:abre|abrir|pon|poner|entra\s+a)\s+youtube\s+(?:y\s+)?(?:busca|buscar|pon|poner|reproduce|reproducir)\s+(.+)$"
@@ -216,6 +242,61 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
     if len(norm.split()) > 14:
         return None
 
+    # Gentle Shell GPUI direct control (tabs, workspaces, sessions, built-in browser)
+    if m := _GS_NEW_AGENT_PROMPT_RE.search(norm):
+        task = m.group(1).strip()
+        if task:
+            return DesktopAction(
+                kind="gs_new_agent_prompt",
+                argument=task,
+                confirmation_text="Abriendo un agente nuevo en Gentle Shell con tu pedido.",
+            )
+
+    if _GS_NEW_AGENT_RE.search(norm):
+        return DesktopAction(
+            kind="gs_new_agent",
+            argument="",
+            confirmation_text="Abriendo una pestana de agente nueva en Gentle Shell.",
+        )
+
+    if _GS_NEW_TERMINAL_RE.search(norm):
+        return DesktopAction(
+            kind="gs_new_terminal",
+            argument="",
+            confirmation_text="Abriendo una terminal nueva en Gentle Shell.",
+        )
+
+    if _GS_WORKSPACES_RE.search(norm):
+        return DesktopAction(kind="gs_workspaces", argument="", confirmation_text="")
+
+    if m := _GS_CREATE_WS_RE.search(norm):
+        return DesktopAction(
+            kind="gs_create_workspace",
+            argument=m.group(1).strip(),
+            confirmation_text=f"Creando el workspace {m.group(1).strip()} en Gentle Shell.",
+        )
+
+    if m := _GS_SWITCH_WS_RE.search(norm):
+        return DesktopAction(
+            kind="gs_switch_workspace",
+            argument=m.group(1).strip(),
+            confirmation_text=f"Cambiando al workspace {m.group(1).strip()} en Gentle Shell.",
+        )
+
+    if _GS_SESSIONS_RE.search(norm):
+        return DesktopAction(kind="gs_sessions", argument="", confirmation_text="")
+
+    if m := _GS_OPEN_SITE_RE.search(norm):
+        target = re.sub(r"^(?:el|la|los|las)\s+", "", m.group(1).strip())
+        kb = load_rioplatense_kb()
+        if target in kb.web_shortcuts:
+            url, label = kb.web_shortcuts[target]
+            return DesktopAction(
+                kind="gs_open_url",
+                argument=url,
+                confirmation_text=f"Abriendo {label} en el navegador de Gentle Shell.",
+            )
+
     # YouTube & browser search intents (visible Chrome tab)
     if m := (_YOUTUBE_AND_SEARCH_RE.search(norm) or _IN_YOUTUBE_RE.search(norm)):
         query = m.group(1).strip()
@@ -262,8 +343,8 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
             kind="capabilities",
             argument="",
             confirmation_text=(
-                "Si, tengo acceso a internet con Obscura, puedo abrir paginas y buscar en YouTube en Chrome, "
-                "consultar el clima en vivo, controlar todo Ryoku y pasarle tareas de codigo a Gentle Shell."
+                "Si, tengo acceso a internet con Obscura, puedo abrir paginas y buscar en YouTube, "
+                "consultar el clima en vivo, controlar todo Ryoku y manejar Gentle Shell abriendo agentes, terminales y workspaces."
             ),
         )
 
