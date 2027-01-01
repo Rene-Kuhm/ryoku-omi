@@ -168,7 +168,9 @@ _HUB_OPEN_RE = re.compile(r"\b(?:abre|abri|abrir)\s+(?:la\s+|los\s+)?(?:configur
 _SYSINFO_RE = re.compile(
     r"\b(?:como\s+esta\s+(?:la\s+pc|el\s+sistema|la\s+computadora)|estado\s+del\s+sistema|cuanta\s+ram|cuanto\s+disco|uso\s+de\s+(?:ram|memoria|disco|cpu)|info\s+del\s+sistema)\b"
 )
-_DOCTOR_RE = re.compile(r"\b(?:revisa|chequea|estado|salud)\s+(?:de\s+)?ryoku\b|\bryoku\s+doctor\b")
+_DOCTOR_RE = re.compile(
+    r"\b(?:revisa|chequea|estado|salud)\s+(?:el\s+sistema\s+|de\s+)?ryoku\b|\bryoku\s+doctor\b"
+)
 
 _NOISE_WORDS = frozenset({"oh", "ah", "eh", "hm", "hmm", "mm", "mmm", "uh", "um", "ok", "si", "no"})
 

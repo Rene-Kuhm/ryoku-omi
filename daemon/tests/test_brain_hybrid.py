@@ -205,6 +205,27 @@ async def test_semantic_tool_tag_executes_allowlisted_tool() -> None:
     assert reply == "Buscando rock en YouTube."
 
 
+async def test_referential_gentle_shell_delegation_carries_recent_context() -> None:
+    fast = _StubFastBrain()
+    fast.recent_context_summary = lambda max_turns=4: "Usuario: Necesito mejorar las respuestas\nOmi: Dale."  # type: ignore[attr-defined]
+    gs = _StubGSBrain()
+    brain = HybridVoiceBrain(fast_brain=fast, gentle_shell=gs, web_browser=_StubWebBrowser())
+
+    reply = await brain.ask(
+        "A ver, dile a Gentle Shell.",
+        session_id="s1",
+        mode="fast",
+        on_delta=lambda _d: None,
+        cancel_event=asyncio.Event(),
+    )
+
+    assert reply == "Dale, se lo paso a Gentle Shell."
+    await asyncio.sleep(0.05)
+    assert len(gs.calls) == 1
+    assert "Necesito mejorar las respuestas" in gs.calls[0][0]
+    assert "A ver, dile a Gentle Shell." in gs.calls[0][0]
+
+
 async def test_fast_mode_routes_web_search_via_obscura_and_summarizes() -> None:
     fast = _StubFastBrain(action_tag="WEB:dolar hoy argentina")
     web = _StubWebBrowser("Dolar blue: venta 1200 pesos.")

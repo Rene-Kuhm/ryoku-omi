@@ -116,10 +116,17 @@ def canonicalize_rioplatense(text: str, kb: RioplatenseKB | None = None) -> str:
     # 2. Idiom / lunfardo replacements (e.g. "la compu" -> "la pc", "el verde" -> "el dolar")
     norm = _replace_phrases(norm, active_kb.idiom_replacements)
 
-    # 3. Strip leading/trailing Rioplatense filler vocatives ("che", "dale", "boludo", "un toque")
-    for filler in sorted(active_kb.filler_vocatives, key=len, reverse=True):
-        norm = re.sub(r"^" + re.escape(filler) + r"\b\s*", "", norm)
-        norm = re.sub(r"\s*\b" + re.escape(filler) + r"$", "", norm)
+    # 3. Strip leading/trailing Rioplatense filler vocatives iteratively ("ok che dale ...")
+    sorted_fillers = sorted(active_kb.filler_vocatives, key=len, reverse=True)
+    changed = True
+    while changed and norm:
+        changed = False
+        for filler in sorted_fillers:
+            updated = re.sub(r"^" + re.escape(filler) + r"\b\s*", "", norm)
+            updated = re.sub(r"\s*\b" + re.escape(filler) + r"$", "", updated)
+            if updated != norm:
+                norm = updated.strip()
+                changed = True
 
     # 4. Normalize Rioplatense voseo verbs + enclitic pronouns ("abrime" -> "abre", "buscame" -> "busca")
     words = norm.split()

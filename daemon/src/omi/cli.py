@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import signal
 import socket
 import sys
@@ -115,6 +116,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         boot_task.cancel()
         await orchestrator.shutdown()
         await server.close()
+        os._exit(0)
 
 
 def main_daemon() -> None:

@@ -123,6 +123,8 @@ class HyprlandDesktopTools:
             )
         if key == "sysinfo":
             return await self.execute_action(DesktopAction(kind="ryoku_sysinfo"))
+        if key == "doctor":
+            return await self.execute_action(DesktopAction(kind="ryoku_doctor"))
         if key == "youtube_search" and val:
             url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(val)
             return await self.execute_action(
@@ -266,21 +268,30 @@ class HyprlandDesktopTools:
 
     async def _run_doctor(self) -> ToolResult:
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "ryoku",
-                "doctor",
-                "--check",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            proc_doc, proc_sys = await asyncio.gather(
+                asyncio.create_subprocess_exec(
+                    "ryoku", "doctor", "--check",
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                ),
+                asyncio.create_subprocess_exec(
+                    "ryoku-sysinfo",
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL,
+                ),
             )
-            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=10.0)
-            if proc.returncode == 0:
-                reply = "Ryoku paso la revision de salud sin problemas."
+            (doc_out, _), (sys_out, _) = await asyncio.gather(
+                asyncio.wait_for(proc_doc.communicate(), timeout=10.0),
+                asyncio.wait_for(proc_sys.communicate(), timeout=4.0),
+            )
+            sys_summary = summarize_ryoku_sysinfo(sys_out.decode("utf-8", errors="replace"))
+            if proc_doc.returncode == 0:
+                reply = f"Ryoku paso la revision de salud sin errores. {sys_summary}"
             else:
-                out = stdout.decode("utf-8", errors="replace").strip().splitlines()
-                hint = out[-1][:120] if out else "revisa la terminal para el detalle"
-                reply = f"Ryoku doctor detecto advertencias: {hint}."
-            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(proc.returncode == 0))
+                out = doc_out.decode("utf-8", errors="replace").strip().splitlines()
+                hint = out[-1][:100] if out else "hay advertencias menores"
+                reply = f"Ryoku doctor reporto: {hint}. {sys_summary}"
+            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(proc_doc.returncode == 0))
         except Exception as exc:
             log.warning("ryoku doctor failed: %s", exc)
             return ToolResult(

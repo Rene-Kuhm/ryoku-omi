@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 
 _EXPLICIT_GS_RE = re.compile(
     r"\b(?:"
-    r"(?:en|a|usa|usar|abre|abri|manda(?:le)?\s+a|pasa(?:le)?\s+a)\s+gentle\s*shell"
+    r"(?:dile\s+a|decile\s+a|en|a|usa|usar|abre|abri|manda(?:le)?\s+a|pasa(?:le)?\s+a)\s+gentle\s*shell"
     r"|(?:revisa|revisar|arregla|arreglar|edita|editar|modifica|modificar|crea|crear|implementa|implementar|compila|compilar|ejecuta|ejecutar|corre|correr|commitea|commitear|debuggea|debuggear)\s+(?:el\s+|la\s+|los\s+|las\s+|un\s+|una\s+)?(?:codigo|repositorio|repo|proyecto|archivo|archivos|test|tests|pruebas|bug|error|build|commit|servidor|script|plugin|daemon)"
     r")\b",
     re.IGNORECASE,
@@ -72,24 +72,25 @@ def extract_explicit_web_query(prompt: str) -> str | None:
 
 
 def _build_fast_system_prompt() -> str:
-    kb = load_rioplatense_kb()
     now = datetime.now()
     day_name = _SPANISH_DAYS[now.weekday()]
     month_name = _SPANISH_MONTHS[now.month - 1]
     now_str = f"{day_name} {now.day} de {month_name} de {now.year}, {now.hour:02d}:{now.minute:02d}"
     return (
-        "Sos Omi, un asistente de voz ultrarrapido en espanol rioplatense (Argentina/Uruguay, usa voseo natural). "
+        "Sos Omi, asistente de voz personal en espanol argentino natural (voseo suave, claro y directo; "
+        "entendes modismos rioplatenses pero NO abuses de jerga ni muletillas como 'al palo', 'al toque' o 'che'). "
         f"Fecha y hora actual: {now_str}. "
-        f"Vocabulario rioplatense: {kb.glossary_prompt()}. "
-        "Responde SIEMPRE en 1 o 2 oraciones cortas, claras y habladas, sin markdown ni listas. "
-        "Tenes herramientas reales en Ryoku e internet. Si el usuario te pide una accion de sistema o web, responde SOLO con la etiqueta exacta:\n"
+        "SI tenes acceso real a: internet (Obscura y fuentes en vivo), abrir paginas y YouTube en Chrome, "
+        "clima en tiempo real, control completo de Ryoku y delegacion a Gentle Shell. "
+        "Nunca digas que no tenes acceso a internet, a la fecha ni al sistema. "
+        "Responde SIEMPRE en 1 o 2 oraciones cortas, claras y utiles, sin markdown ni listas. "
+        "Si corresponde ejecutar una accion, responde SOLO con la etiqueta exacta:\n"
         "- Buscar musica o video en YouTube: [TOOL: youtube_search soda stereo]\n"
         "- Clima: [TOOL: weather today] o [TOOL: weather tomorrow]\n"
-        "- Estado de la PC/RAM: [TOOL: sysinfo]\n"
-        "- Brillo/luz nocturna/audio/radio/bloqueo/captura: [TOOL: brightness_down], [TOOL: brightness_up], [TOOL: nightlight_on], [TOOL: nightlight_off], [TOOL: volume_up], [TOOL: volume_down], [TOOL: mute], [TOOL: media_toggle], [TOOL: restart_audio], [TOOL: radio], [TOOL: screenshot], [TOOL: lock]\n"
+        "- Estado o salud de la PC/Ryoku: [TOOL: sysinfo] o [TOOL: doctor]\n"
+        "- Controles Ryoku: [TOOL: brightness_down], [TOOL: brightness_up], [TOOL: nightlight_on], [TOOL: nightlight_off], [TOOL: volume_up], [TOOL: volume_down], [TOOL: mute], [TOOL: media_toggle], [TOOL: restart_audio], [TOOL: radio], [TOOL: screenshot], [TOOL: lock]\n"
         "- Buscar noticias, precios o datos actuales en internet: [WEB: dolar blue argentina hoy]\n"
-        "- Tareas de codigo, archivos locales o Gentle Shell: [GS]\n"
-        "Nunca inventes que no tenes fecha ni acceso a internet. Usa la fecha provista arriba."
+        "- Tareas de codigo, archivos locales o pedirle algo a Gentle Shell: [GS]"
     )
 
 
@@ -109,6 +110,17 @@ class OllamaFastBrain:
         self._keep_alive = keep_alive
         self._timeout_s = timeout_s
         self._history: deque[dict[str, str]] = deque(maxlen=8)
+
+    def recent_context_summary(self, max_turns: int = 4) -> str:
+        """Return recent conversation turns so delegated Gentle Shell tasks keep context."""
+        if not self._history:
+            return ""
+        recent = list(self._history)[-max_turns:]
+        lines = [
+            f"{'Usuario' if m['role'] == 'user' else 'Omi'}: {m['content']}"
+            for m in recent
+        ]
+        return "\n".join(lines)
 
     async def warmup(self) -> None:
         """Keep the fast model loaded in Ollama memory so turn 1 hits ~88ms TTFT."""
@@ -291,6 +303,17 @@ class HybridVoiceBrain:
         self._on_background_reply = on_background_reply
         self._bg_tasks: set[asyncio.Task[None]] = set()
 
+    def recent_context_summary(self, max_turns: int = 4) -> str:
+        """Return recent conversation turns so delegated Gentle Shell tasks keep context."""
+        if not self._history:
+            return ""
+        recent = list(self._history)[-max_turns:]
+        lines = [
+            f"{'Usuario' if m['role'] == 'user' else 'Omi'}: {m['content']}"
+            for m in recent
+        ]
+        return "\n".join(lines)
+
     async def warmup(self) -> None:
         await self._fast.warmup()
 
@@ -405,15 +428,22 @@ class HybridVoiceBrain:
         session_id: str | None,
         on_delta: DeltaCallback,
     ) -> str:
-        """Hand heavy coding work to Gentle Shell in background so voice stays instant."""
+        """Hand heavy coding work to Gentle Shell in background, carrying recent voice context."""
         ack = "Dale, se lo paso a Gentle Shell."
         on_delta(ack)
+
+        full_prompt = prompt
+        recent_ctx = getattr(self._fast, "recent_context_summary", None)
+        if callable(recent_ctx):
+            ctx = recent_ctx()
+            if ctx and len(prompt.split()) <= 10:
+                full_prompt = f"Contexto reciente de la conversacion por voz:\n{ctx}\n\nPedido actual del usuario: {prompt}"
 
         async def _run_bg() -> None:
             try:
                 bg_cancel = asyncio.Event()
                 result = await self._gs.ask(
-                    prompt,
+                    full_prompt,
                     session_id=session_id,
                     mode="new_tab" if not session_id else "rpc",
                     on_delta=lambda _d: None,
