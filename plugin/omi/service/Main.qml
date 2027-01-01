@@ -11,7 +11,7 @@ QtObject {
 
     property var pluginApi: null
 
-    readonly property string ctlBin: "/home/tecnodespegue/Projects/ryoku-omi/daemon/.venv/bin/omi-ctl"
+    readonly property string ctlBin: (Quickshell.env("HOME") || "") + "/.local/bin/omi-ctl"
 
     property bool connected: false
     property string state: "idle"

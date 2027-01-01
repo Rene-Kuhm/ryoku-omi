@@ -84,7 +84,9 @@ class StreamingSileroVAD:
         samples = np.frombuffer(pcm_frame, dtype=np.int16).astype(np.float32) / 32768.0
         if samples.shape[0] != self.NUM_SAMPLES:
             return 0.0
-        inp = np.concatenate([self._context, samples]).reshape(1, self.NUM_SAMPLES + self.CONTEXT_SAMPLES)
+        inp = np.concatenate([self._context, samples]).reshape(
+            1, self.NUM_SAMPLES + self.CONTEXT_SAMPLES
+        )
         out, self._h, self._c = self._session.run(
             None,
             {"input": inp, "h": self._h, "c": self._c},
@@ -220,9 +222,7 @@ class PipeWireAudioPlayback:
     """Plays WAV bytes and synthetic chimes via pw-play, aborting cleanly on cancel."""
 
     def __init__(self) -> None:
-        self._chimes = {
-            kind: synthesize_chime_wav(kind) for kind in ("listen", "ack", "cancel")
-        }
+        self._chimes = {kind: synthesize_chime_wav(kind) for kind in ("listen", "ack", "cancel")}
 
     async def play_chime(self, kind: str, *, cancel_event: asyncio.Event | None = None) -> None:
         wav = self._chimes.get(kind) or self._chimes["ack"]
@@ -241,16 +241,17 @@ class PipeWireAudioPlayback:
             stderr=asyncio.subprocess.DEVNULL,
         )
         assert proc.stdin is not None
+        stdin = proc.stdin
 
         async def _feed_and_wait() -> None:
             try:
-                proc.stdin.write(wav_bytes)
-                await proc.stdin.drain()
+                stdin.write(wav_bytes)
+                await stdin.drain()
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:
                 with contextlib.suppress(Exception):
-                    proc.stdin.close()
+                    stdin.close()
             await proc.wait()
 
         play_task = asyncio.create_task(_feed_and_wait())

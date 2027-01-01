@@ -35,13 +35,15 @@ class PiperTTS:
                 )
 
             def _load():
+                import importlib
+
                 try:
-                    from piper_tts.voice import PiperVoice
+                    mod = importlib.import_module("piper_tts.voice")
                 except ImportError:
-                    from piper.voice import PiperVoice
+                    mod = importlib.import_module("piper.voice")
 
                 log.info("Loading Piper voice model from %s", self._model_path)
-                return PiperVoice.load(str(self._model_path))
+                return mod.PiperVoice.load(str(self._model_path))
 
             self._voice = await asyncio.to_thread(_load)
             return self._voice

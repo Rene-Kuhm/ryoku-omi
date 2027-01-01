@@ -64,7 +64,7 @@ class OmiConfig:
         return self.models_dir / "piper" / f"{self.piper_voice}.onnx"
 
     @classmethod
-    def load(cls, path: Path | None = None) -> "OmiConfig":
+    def load(cls, path: Path | None = None) -> OmiConfig:
         cfg = cls()
         cfg_file = path or default_config_path()
         if cfg_file.is_file():
@@ -97,7 +97,7 @@ class OmiConfig:
         return cfg
 
     @staticmethod
-    def _apply_dict(cfg: "OmiConfig", raw: dict) -> None:
+    def _apply_dict(cfg: OmiConfig, raw: dict) -> None:
         if isinstance(raw.get("language"), str):
             cfg.language = raw["language"]
         if isinstance(raw.get("whisper_model"), str):

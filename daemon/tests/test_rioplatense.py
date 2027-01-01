@@ -38,13 +38,21 @@ def test_asr_phonetic_repair_and_canonicalization(raw: str, expected_contains: s
 @pytest.mark.parametrize(
     ("utterance", "expected_kind", "expected_arg_sub"),
     [
-        ("Puedes abrir Show2 y buscarme un tema musical.", "open_url", "youtube.com/results?search_query=musica"),
+        (
+            "Puedes abrir Show2 y buscarme un tema musical.",
+            "open_url",
+            "youtube.com/results?search_query=musica",
+        ),
         ("Ok. Puedes abrir ShowTube.", "open_url", "https://www.youtube.com"),
         ("¿Puedes abrirse a YouTube?", "open_url", "https://www.youtube.com"),
         ("Ok. ¿Puedes abrir una gente nuevo en Gente del Ciel?", "gs_new_agent", ""),
         ("Abre una gente.", "gs_new_agent", ""),
         ("Sí, abrimuevo, asient.", "gs_new_agent", ""),
-        ("Abrí un agente nuevo en Gentle Shell para revisar el build", "gs_new_agent_prompt", "revisar el build"),
+        (
+            "Abrí un agente nuevo en Gentle Shell para revisar el build",
+            "gs_new_agent_prompt",
+            "revisar el build",
+        ),
         ("Abrí una terminal nueva en Gentle Shell", "gs_new_terminal", ""),
         ("¿Qué workspaces tengo en Gentle Shell?", "gs_workspaces", ""),
         ("Creá un workspace demo en Gentle Shell", "gs_create_workspace", "demo"),
@@ -55,7 +63,11 @@ def test_asr_phonetic_repair_and_canonicalization(raw: str, expected_contains: s
         ("No puedes navegar por Internet.", "capabilities", ""),
         ("¿Tienes acceso a internet?", "capabilities", ""),
         ("¿Qué temperatura se doy?", "weather", "today|"),
-        ("Che, poneme Soda Stereo en YouTube", "open_url", "youtube.com/results?search_query=soda+stereo"),
+        (
+            "Che, poneme Soda Stereo en YouTube",
+            "open_url",
+            "youtube.com/results?search_query=soda+stereo",
+        ),
         ("Abrime YouTube porfa", "open_url", "https://www.youtube.com"),
         ("Abrime Spotify", "open_url", "https://open.spotify.com"),
         ("¿Qué día soy?", "date", ""),
@@ -79,7 +91,14 @@ def test_rioplatense_end_to_end_intents(
         argv = build_command_for_action(action)
         assert argv is not None
         assert argv[0] == "google-chrome-stable"
-    elif expected_kind in ("gs_new_agent", "gs_new_terminal", "gs_new_agent_prompt", "gs_open_url", "gs_create_workspace", "gs_switch_workspace"):
+    elif expected_kind in (
+        "gs_new_agent",
+        "gs_new_terminal",
+        "gs_new_agent_prompt",
+        "gs_open_url",
+        "gs_create_workspace",
+        "gs_switch_workspace",
+    ):
         argv = build_command_for_action(action)
         assert argv is not None
         assert argv[0] == "gentle-shell-gpui"

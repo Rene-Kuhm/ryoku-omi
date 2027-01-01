@@ -10,6 +10,7 @@ import shutil
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,9 @@ class ObscuraWebBrowser:
     """Uses the local Obscura Rust headless browser for URL rendering + fast live search feeds."""
 
     def __init__(self, *, obscura_bin: str | None = None, timeout_s: float = 12.0) -> None:
-        self._obscura_bin = obscura_bin or shutil.which("obscura") or "/home/tecnodespegue/.local/bin/obscura"
+        self._obscura_bin = (
+            obscura_bin or shutil.which("obscura") or str(Path.home() / ".local" / "bin" / "obscura")
+        )
         self._timeout_s = timeout_s
 
     async def fetch_url(self, url: str, *, max_chars: int = 2400) -> str:

@@ -49,9 +49,21 @@ def test_ryoku_and_weather_intents(utterance: str, expected_kind: str, expected_
 def test_summarize_ryoku_sysinfo_formats_spanish() -> None:
     sample = "\n".join(
         [
-            "tecnodespegue", "ryoku", "Arch Linux", "x86_64", "7.3.11", "zsh",
-            "i7-14700F", "20C / 28T", "RX 6600", "",
-            "8.4G / 32G", "26", "75G / 1.9T", "3", "1h 20m",
+            "tecnodespegue",
+            "ryoku",
+            "Arch Linux",
+            "x86_64",
+            "7.3.11",
+            "zsh",
+            "i7-14700F",
+            "20C / 28T",
+            "RX 6600",
+            "",
+            "8.4G / 32G",
+            "26",
+            "75G / 1.9T",
+            "3",
+            "1h 20m",
         ]
     )
     out = summarize_ryoku_sysinfo(sample)

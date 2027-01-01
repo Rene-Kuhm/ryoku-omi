@@ -17,8 +17,18 @@ log = logging.getLogger(__name__)
 
 _SPANISH_DAYS = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo")
 _SPANISH_MONTHS = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
 )
 
 # Commands launched detached so interactive/UI Ryoku helpers never block the daemon
@@ -119,7 +129,9 @@ def summarize_ryoku_sysinfo(raw_stdout: str) -> str:
     uptime = lines[14] if len(lines) > 14 else ""
     parts = []
     if ram:
-        parts.append(f"memoria RAM en {ram} ({ram_pct} por ciento)" if ram_pct else f"memoria RAM en {ram}")
+        parts.append(
+            f"memoria RAM en {ram} ({ram_pct} por ciento)" if ram_pct else f"memoria RAM en {ram}"
+        )
     if disk:
         parts.append(f"disco en {disk} ({disk_pct} por ciento)" if disk_pct else f"disco en {disk}")
     if uptime:
@@ -152,14 +164,24 @@ class HyprlandDesktopTools:
         if key == "gs_new_agent":
             if val:
                 return await self.execute_action(
-                    DesktopAction(kind="gs_new_agent_prompt", argument=val, confirmation_text="Abriendo un agente nuevo en Gentle Shell.")
+                    DesktopAction(
+                        kind="gs_new_agent_prompt",
+                        argument=val,
+                        confirmation_text="Abriendo un agente nuevo en Gentle Shell.",
+                    )
                 )
             return await self.execute_action(
-                DesktopAction(kind="gs_new_agent", confirmation_text="Abriendo una pestana de agente nueva en Gentle Shell.")
+                DesktopAction(
+                    kind="gs_new_agent",
+                    confirmation_text="Abriendo una pestana de agente nueva en Gentle Shell.",
+                )
             )
         if key == "gs_new_terminal":
             return await self.execute_action(
-                DesktopAction(kind="gs_new_terminal", confirmation_text="Abriendo una terminal nueva en Gentle Shell.")
+                DesktopAction(
+                    kind="gs_new_terminal",
+                    confirmation_text="Abriendo una terminal nueva en Gentle Shell.",
+                )
             )
         if key == "gs_workspaces":
             return await self.execute_action(DesktopAction(kind="gs_workspaces"))
@@ -168,34 +190,74 @@ class HyprlandDesktopTools:
         if key == "gs_open_url" and val:
             url = val if val.startswith(("http://", "https://")) else f"https://{val}"
             return await self.execute_action(
-                DesktopAction(kind="gs_open_url", argument=url, confirmation_text="Abriendo la pagina en Gentle Shell.")
+                DesktopAction(
+                    kind="gs_open_url",
+                    argument=url,
+                    confirmation_text="Abriendo la pagina en Gentle Shell.",
+                )
             )
         if key == "youtube_search" and val:
             url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(val)
             return await self.execute_action(
-                DesktopAction(kind="open_url", argument=url, confirmation_text=f"Buscando {val} en YouTube.")
+                DesktopAction(
+                    kind="open_url", argument=url, confirmation_text=f"Buscando {val} en YouTube."
+                )
             )
         if key == "open_url" and val:
             url = val if val.startswith(("http://", "https://")) else f"https://{val}"
             return await self.execute_action(
-                DesktopAction(kind="open_url", argument=url, confirmation_text="Abriendo la pagina en el navegador.")
+                DesktopAction(
+                    kind="open_url",
+                    argument=url,
+                    confirmation_text="Abriendo la pagina en el navegador.",
+                )
             )
         mapping: dict[str, DesktopAction] = {
-            "brightness_up": DesktopAction(kind="ryoku_brightness", argument="up", confirmation_text="Subiendo el brillo."),
-            "brightness_down": DesktopAction(kind="ryoku_brightness", argument="down", confirmation_text="Bajando el brillo."),
-            "nightlight_on": DesktopAction(kind="ryoku_nightlight", argument="on", confirmation_text="Luz nocturna activada."),
-            "nightlight_off": DesktopAction(kind="ryoku_nightlight", argument="off", confirmation_text="Luz nocturna desactivada."),
-            "volume_up": DesktopAction(kind="volume_delta", argument="5%+", confirmation_text="Volumen arriba."),
-            "volume_down": DesktopAction(kind="volume_delta", argument="5%-", confirmation_text="Volumen abajo."),
+            "brightness_up": DesktopAction(
+                kind="ryoku_brightness", argument="up", confirmation_text="Subiendo el brillo."
+            ),
+            "brightness_down": DesktopAction(
+                kind="ryoku_brightness", argument="down", confirmation_text="Bajando el brillo."
+            ),
+            "nightlight_on": DesktopAction(
+                kind="ryoku_nightlight", argument="on", confirmation_text="Luz nocturna activada."
+            ),
+            "nightlight_off": DesktopAction(
+                kind="ryoku_nightlight", argument="off", confirmation_text="Luz nocturna desactivada."
+            ),
+            "volume_up": DesktopAction(
+                kind="volume_delta", argument="5%+", confirmation_text="Volumen arriba."
+            ),
+            "volume_down": DesktopAction(
+                kind="volume_delta", argument="5%-", confirmation_text="Volumen abajo."
+            ),
             "mute": DesktopAction(kind="mute_set", argument="1", confirmation_text="Audio silenciado."),
             "unmute": DesktopAction(kind="mute_set", argument="0", confirmation_text="Sonido activado."),
-            "media_toggle": DesktopAction(kind="media", argument="play-pause", confirmation_text="Listo."),
-            "media_next": DesktopAction(kind="media", argument="next", confirmation_text="Siguiente pista."),
-            "restart_audio": DesktopAction(kind="ryoku_cmd", argument="ryoku-restart-audio", confirmation_text="Reiniciando el audio."),
-            "gamemode_toggle": DesktopAction(kind="ryoku_gamemode", argument="toggle", confirmation_text="Alternando modo juego."),
-            "screenshot": DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|screenshot", confirmation_text="Abriendo captura de pantalla."),
-            "lock": DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|lock", confirmation_text="Bloqueando pantalla."),
-            "radio": DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-radio", confirmation_text="Abriendo la radio."),
+            "media_toggle": DesktopAction(
+                kind="media", argument="play-pause", confirmation_text="Listo."
+            ),
+            "media_next": DesktopAction(
+                kind="media", argument="next", confirmation_text="Siguiente pista."
+            ),
+            "restart_audio": DesktopAction(
+                kind="ryoku_cmd",
+                argument="ryoku-restart-audio",
+                confirmation_text="Reiniciando el audio.",
+            ),
+            "gamemode_toggle": DesktopAction(
+                kind="ryoku_gamemode", argument="toggle", confirmation_text="Alternando modo juego."
+            ),
+            "screenshot": DesktopAction(
+                kind="ryoku_cmd",
+                argument="ryoku-shell|screenshot",
+                confirmation_text="Abriendo captura de pantalla.",
+            ),
+            "lock": DesktopAction(
+                kind="ryoku_cmd", argument="ryoku-shell|lock", confirmation_text="Bloqueando pantalla."
+            ),
+            "radio": DesktopAction(
+                kind="ryoku_cmd", argument="ryoku-cmd-radio", confirmation_text="Abriendo la radio."
+            ),
         }
         if key in mapping:
             return await self.execute_action(mapping[key])
@@ -331,7 +393,10 @@ class HyprlandDesktopTools:
             services = ["ryoku-shell.service", "ryoku-omi.service", "pipewire.service"]
             proc_svc, proc_sys = await asyncio.gather(
                 asyncio.create_subprocess_exec(
-                    "systemctl", "--user", "is-active", *services,
+                    "systemctl",
+                    "--user",
+                    "is-active",
+                    *services,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.DEVNULL,
                 ),
@@ -345,7 +410,9 @@ class HyprlandDesktopTools:
                 asyncio.wait_for(proc_svc.communicate(), timeout=3.0),
                 asyncio.wait_for(proc_sys.communicate(), timeout=3.0),
             )
-            states = [s.strip() for s in svc_out.decode("utf-8", errors="replace").splitlines() if s.strip()]
+            states = [
+                s.strip() for s in svc_out.decode("utf-8", errors="replace").splitlines() if s.strip()
+            ]
             down = [
                 name.replace(".service", "")
                 for name, st in zip(services, states, strict=False)
@@ -356,7 +423,9 @@ class HyprlandDesktopTools:
                 reply = f"Ryoku esta andando perfecto, todos los servicios activos. {sys_summary}"
             else:
                 reply = f"Atencion, servicios caidos en Ryoku: {', '.join(down)}. {sys_summary}"
-            return ToolResult(handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(not down))
+            return ToolResult(
+                handled=True, spoken_reply=reply, action_kind="ryoku_doctor", ok=(not down)
+            )
         except Exception as exc:
             log.warning("ryoku health check failed: %s", exc)
             return ToolResult(
@@ -369,14 +438,22 @@ class HyprlandDesktopTools:
     async def _run_gs_workspaces(self) -> ToolResult:
         try:
             proc = await asyncio.create_subprocess_exec(
-                "gentle-shell-gpui", "workspace", "list", "--json",
+                "gentle-shell-gpui",
+                "workspace",
+                "list",
+                "--json",
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
             )
             stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=5.0)
             items = json.loads(stdout.decode("utf-8", errors="replace") or "[]")
             if not items:
-                return ToolResult(handled=True, spoken_reply="No hay workspaces activos en Gentle Shell.", action_kind="gs_workspaces", ok=True)
+                return ToolResult(
+                    handled=True,
+                    spoken_reply="No hay workspaces activos en Gentle Shell.",
+                    action_kind="gs_workspaces",
+                    ok=True,
+                )
             active = next((w for w in items if w.get("active")), items[0])
             names = ", ".join(str(w.get("name", "?")) for w in items)
             tabs = active.get("tabs", 0)
@@ -384,22 +461,39 @@ class HyprlandDesktopTools:
             return ToolResult(handled=True, spoken_reply=reply, action_kind="gs_workspaces", ok=True)
         except Exception as exc:
             log.warning("gentle-shell-gpui workspace list failed: %s", exc)
-            return ToolResult(handled=True, spoken_reply="No pude consultar los workspaces de Gentle Shell.", action_kind="gs_workspaces", ok=False)
+            return ToolResult(
+                handled=True,
+                spoken_reply="No pude consultar los workspaces de Gentle Shell.",
+                action_kind="gs_workspaces",
+                ok=False,
+            )
 
     async def _run_gs_sessions(self) -> ToolResult:
         try:
             proc = await asyncio.create_subprocess_exec(
-                "gentle-shell-server", "list", "--json",
+                "gentle-shell-server",
+                "list",
+                "--json",
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
             )
             stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=5.0)
             items = json.loads(stdout.decode("utf-8", errors="replace") or "[]")
             if not items:
-                return ToolResult(handled=True, spoken_reply="No hay sesiones abiertas en Gentle Shell.", action_kind="gs_sessions", ok=True)
+                return ToolResult(
+                    handled=True,
+                    spoken_reply="No hay sesiones abiertas en Gentle Shell.",
+                    action_kind="gs_sessions",
+                    ok=True,
+                )
             working = sum(1 for s in items if s.get("state") == "working")
             reply = f"Tenes {len(items)} sesiones en Gentle Shell, {working} trabajando ahora."
             return ToolResult(handled=True, spoken_reply=reply, action_kind="gs_sessions", ok=True)
         except Exception as exc:
             log.warning("gentle-shell-server list failed: %s", exc)
-            return ToolResult(handled=True, spoken_reply="No pude listar las sesiones de Gentle Shell.", action_kind="gs_sessions", ok=False)
+            return ToolResult(
+                handled=True,
+                spoken_reply="No pude listar las sesiones de Gentle Shell.",
+                action_kind="gs_sessions",
+                ok=False,
+            )

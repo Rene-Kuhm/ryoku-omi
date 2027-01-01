@@ -8,6 +8,7 @@ import logging
 from typing import Any
 
 from omi.domain.models import AssistantState, DaemonSnapshot, TranscriptEntry
+from omi.domain.policy import is_meaningful_utterance
 from omi.domain.ports import (
     AudioCapturePort,
     AudioPlaybackPort,
@@ -17,7 +18,6 @@ from omi.domain.ports import (
     STTPort,
     TTSPort,
 )
-from omi.domain.policy import is_meaningful_utterance
 from omi.domain.speech_text import SentenceBuffer, sanitize_for_speech
 from omi.domain.wake_word import extract_wake_command
 

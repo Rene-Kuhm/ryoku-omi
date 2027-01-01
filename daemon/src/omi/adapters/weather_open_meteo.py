@@ -111,7 +111,9 @@ class OpenMeteoWeather:
         if abs(feels - temp) >= 2:
             extra.append(f"sensacion termica de {feels}")
         if max_list and min_list:
-            extra.append(f"minima de {round(float(min_list[0]))} y maxima de {round(float(max_list[0]))}")
+            extra.append(
+                f"minima de {round(float(min_list[0]))} y maxima de {round(float(max_list[0]))}"
+            )
         if rain_list and int(rain_list[0]) >= 20:
             extra.append(f"{int(rain_list[0])} por ciento de probabilidad de lluvia")
         elif wind >= 20:

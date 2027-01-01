@@ -1,0 +1,16 @@
+[Unit]
+Description=Ryoku Omi local Spanish voice assistant daemon
+After=pipewire.service wireplumber.service graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=__ROOT_DIR__/daemon
+ExecStart=__ROOT_DIR__/daemon/.venv/bin/omi-daemon
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=3
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=graphical-session.target

@@ -56,7 +56,12 @@ def load_rioplatense_kb(custom_path: Path | None = None) -> RioplatenseKB:
             for list_key in ("whisper_hotwords", "filler_vocatives", "llm_glossary"):
                 if isinstance(extra.get(list_key), list):
                     raw[list_key] = list(dict.fromkeys([*raw.get(list_key, []), *extra[list_key]]))
-            for dict_key in ("asr_phonetic_fixes", "voseo_verb_map", "idiom_replacements", "web_shortcuts"):
+            for dict_key in (
+                "asr_phonetic_fixes",
+                "voseo_verb_map",
+                "idiom_replacements",
+                "web_shortcuts",
+            ):
                 raw[dict_key] = _merge_dict(raw.get(dict_key, {}), extra.get(dict_key))
 
     shortcuts: dict[str, tuple[str, str]] = {}

@@ -9,13 +9,14 @@ import logging
 import re
 import urllib.request
 from collections import deque
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any
 
 from omi.adapters.brain_gentle_shell import GentleShellBrain
 from omi.domain.models import SessionInfo
 from omi.domain.ports import DeltaCallback, WebBrowserPort
-from omi.domain.rioplatense import canonicalize_rioplatense, load_rioplatense_kb
+from omi.domain.rioplatense import canonicalize_rioplatense
 
 log = logging.getLogger(__name__)
 
@@ -44,8 +45,18 @@ _PLACEHOLDER_QUERIES = frozenset(
 
 _SPANISH_DAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 _SPANISH_MONTHS = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
 )
 
 
@@ -58,7 +69,11 @@ def should_delegate_to_gentle_shell(prompt: str) -> bool:
 def extract_explicit_web_query(prompt: str) -> str | None:
     """Detect explicit internet search / URL read requests for ObscuraWebBrowser."""
     if url_m := _URL_IN_TEXT_RE.search(prompt):
-        if re.search(r"\b(?:entra|entrar|lee|leé|leer|revisa|revisá|navega|pagina|página|sitio|web|abre|abrí|abrir)\b", prompt, re.IGNORECASE):
+        if re.search(
+            r"\b(?:entra|entrar|lee|leé|leer|revisa|revisá|navega|pagina|página|sitio|web|abre|abrí|abrir)\b",
+            prompt,
+            re.IGNORECASE,
+        ):
             return url_m.group(0).rstrip(".,!?;:")
     norm = canonicalize_rioplatense(prompt)
     if not _EXPLICIT_WEB_RE.search(norm):
@@ -117,14 +132,12 @@ class OllamaFastBrain:
         if not self._history:
             return ""
         recent = list(self._history)[-max_turns:]
-        lines = [
-            f"{'Usuario' if m['role'] == 'user' else 'Omi'}: {m['content']}"
-            for m in recent
-        ]
+        lines = [f"{'Usuario' if m['role'] == 'user' else 'Omi'}: {m['content']}" for m in recent]
         return "\n".join(lines)
 
     async def warmup(self) -> None:
         """Keep the fast model loaded in Ollama memory so turn 1 hits ~88ms TTFT."""
+
         def _ping() -> None:
             payload = {
                 "model": self._model,
@@ -165,7 +178,9 @@ class OllamaFastBrain:
                 "Sos Omi, asistente de voz en espanol rioplatense (voseo natural). "
                 "Usa los datos web recientes provistos para contestar la pregunta en 1 o 2 oraciones claras y naturales, sin markdown ni URLs."
             )
-            user_content = f"Pregunta del usuario: {prompt}\n\nDatos web obtenidos ahora:\n{extra_context}"
+            user_content = (
+                f"Pregunta del usuario: {prompt}\n\nDatos web obtenidos ahora:\n{extra_context}"
+            )
         else:
             sys_content = _build_fast_system_prompt()
             user_content = prompt
@@ -303,17 +318,6 @@ class HybridVoiceBrain:
         self._tools = tools_executor
         self._on_background_reply = on_background_reply
         self._bg_tasks: set[asyncio.Task[None]] = set()
-
-    def recent_context_summary(self, max_turns: int = 4) -> str:
-        """Return recent conversation turns so delegated Gentle Shell tasks keep context."""
-        if not self._history:
-            return ""
-        recent = list(self._history)[-max_turns:]
-        lines = [
-            f"{'Usuario' if m['role'] == 'user' else 'Omi'}: {m['content']}"
-            for m in recent
-        ]
-        return "\n".join(lines)
 
     async def warmup(self) -> None:
         await self._fast.warmup()

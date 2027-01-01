@@ -1,35 +1,51 @@
 # Ryoku Omi
 
-Decoupled local Spanish voice assistant for **Arch + Hyprland (Ryoku) + Quickshell** integrated with **Gentle Shell GPUI / `gentle-shell-server`**.
+Decoupled, local-first Spanish (Rioplatense-aware) voice assistant for **Arch Linux + Hyprland (Ryoku) + Quickshell**, integrated with **Gentle Shell GPUI**, **Ollama**, **Open-Meteo**, and the **Obscura** headless browser.
 
-## Architecture
+## Highlights
 
-- **`plugin/omi/` (Quickshell QML):** Thin Ryoku `framePopout` overlay (`Widget.qml` + persistent `service/Main.qml`) using `Ryoku.PluginKit` (`WaveMeter`, `Card`, `MicroLabel`, `Theme`). Communicates exclusively via `omi-ctl` over a local Unix socket (`$XDG_RUNTIME_DIR/ryoku-omi.sock`).
-- **`daemon/` (Python hexagonal core):**
-  - `omi/domain/`: State machine (`idle -> listening -> transcribing -> thinking -> speaking`), clean `Protocol` ports (`AudioCapturePort`, `AudioPlaybackPort`, `STTPort`, `TTSPort`, `BrainPort`, `DesktopToolsPort`), allowlisted Spanish desktop intent policy (`policy.py`), and markdown-to-speech sanitizer (`speech_text.py`).
-  - `omi/adapters/`:
-    - `audio_pipewire.py`: PipeWire `pw-record` capture (16kHz mono s16le, RMS level meter, energy VAD) + `pw-play` playback with instant cancel.
-    - `stt_whisper.py`: Local Spanish STT via `faster-whisper` (`base`, CPU `int8`, ~220ms warm).
-    - `tts_piper.py`: Local Spanish TTS via `piper-tts` (`es_AR-daniela-high`, ~167ms warm, sentence-streaming).
-    - `brain_hybrid.py` + `brain_gentle_shell.py`: Two-tier brain — `fast` mode answers conversational speech in <500ms via local Ollama (`bolt-fast:latest`, ~88ms TTFT) and delegates coding/workspace tasks asynchronously to `gentle-shell-server` RPC / `gentle-shell-gpui -p <prompt>`; `rpc` and `new_tab` modes talk directly to Gentle Shell.
-    - `tools_hyprland.py`: Safe, `shell=False` execution of allowlisted `hyprctl` and `wpctl` actions.
-    - `ipc_server.py`: Owner-only (`0600`) Unix domain socket JSONL server.
+- **Hexagonal & decoupled:** Thin Quickshell QML overlay (`plugin/omi/`) communicating over an owner-only (`0600`) Unix socket (`$XDG_RUNTIME_DIR/ryoku-omi.sock`) with a standalone voice daemon (`daemon/`). Every engine (STT, TTS, Audio, Brain, Weather, Web, Desktop Tools) sits behind a `Protocol` port.
+- **Hands-free & fast:** Always-on real-time **Silero neural VAD** (32ms frames, 350ms pre-roll), **Faster-Whisper `small`** (`int8`, Rioplatense `hotwords`, hallucination filtering), **Piper `es_AR-daniela-high`** with sentence-streaming TTS (`~167ms`), and **Ollama `bolt-fast:latest`** (`~90ms` TTFT).
+- **Rioplatense NLU knowledge base:** Data-driven lexicon (`daemon/src/omi/data/rioplatense_kb.json`, extensible via `~/.config/ryoku-omi/rioplatense_custom.json`) handling voseo, lunfardo, and yeísmo phonetic ASR repairs.
+- **Full safe OS & Gentle Shell GPUI control:** Strict `shell=False` allowlist for Ryoku (`ryoku-shell`, `ryoku-cmd-*`, `ryoku-bluetooth-power`, `ryoku-sysinfo`), Hyprland, WirePlumber, `playerctl`, Chrome/YouTube shortcuts, and `gentle-shell-gpui` (`--tab a|t`, `-p`, `--open-url`, `workspace`) + `gentle-shell-server` Pi JSONL RPC.
 
-## Usage
+## Quickstart
 
-- **Hands-free (no button needed):** Enabled by default (`Omi: Auto`). Say **"Omi, cambia al escritorio 2"**, **"Omi, pausa la musica"**, **"Omi, baja el volumen"**, or **"Omi, revisa los tests"** in one breath. After answering, Omi stays in a 6-second follow-up window so you can keep talking naturally.
-- **Toggle overlay:** `Super + Alt + D` (runs `ryoku-shell plugin omi`; `Super + D` is Ryoku's default Maximize bind).
-- **CLI control:**
-  - `omi-ctl status`
-  - `omi-ctl toggle | listen | stop | cancel`
-  - `omi-ctl send "revisa los tests"`
-  - `omi-ctl sessions` / `omi-ctl set-session <id|auto>`
-  - `omi-ctl set-mode rpc|new_tab` / `omi-ctl set-speak on|off` / `omi-ctl set-hands-free on|off`
-- **Service management:**
-  - `systemctl --user status ryoku-omi.service`
-  - `journalctl --user -u ryoku-omi.service -f`
-- **Custom Rioplatense aliases:** create `~/.config/ryoku-omi/rioplatense_custom.json` to extend hotwords, phonetic fixes, idioms, or web shortcuts.
+```bash
+# 1. Install dependencies, systemd user service, and Ryoku plugin drop-in
+make install
 
-## Extending to OpenAI Realtime (or another backend)
+# 2. Download local Spanish Piper + Faster-Whisper models
+make models
 
-Implement `STTPort` / `TTSPort` / `BrainPort` (or a combined realtime adapter) under `daemon/src/omi/adapters/` and select it in `daemon/src/omi/cli.py` without changing `plugin/omi/` or `omi/domain/`.
+# 3. Verify daemon status
+make status
+```
+
+Bind the overlay toggle in `~/.config/hypr/user.lua`:
+
+```lua
+hl.bind("SUPER + ALT + D", hl.dsp.exec_cmd("ryoku-shell plugin omi"))
+```
+
+## Example Voice Commands (Hands-Free)
+
+- **Wake & chat:** *"Hola, Omi, ¿qué hora es?"*, *"Hola, Omi, explicame qué es Docker"*
+- **Gentle Shell GPUI:** *"Abrí un agente nuevo en Gentle Shell"*, *"Abrí una terminal en Gentle Shell"*, *"¿Qué workspaces tengo en Gentle Shell?"*, *"Revisá los tests del repositorio"*
+- **Ryoku & Hyprland:** *"¿Cómo está la compu?"*, *"Revisá el sistema Ryoku"*, *"Activá la luz nocturna"*, *"Bajá el brillo"*, *"Activá el modo juego"*, *"Prendé el Bluetooth"*, *"Cambiá al escritorio dos"*, *"Sacá una captura de pantalla"*
+- **Weather & Internet:** *"¿Qué temperatura dan hoy?"*, *"¿Va a llover mañana?"*, *"¿Cuánto está el dólar hoy?"*, *"Abrime YouTube y buscame Soda Stereo"*, *"Buscá en internet novedades de Arch Linux"*
+
+## Operations & Quality Gates
+
+```bash
+make check    # ruff lint + format check + mypy + pytest + JSON/shell checks
+make status   # systemd status + omi-ctl snapshot
+make logs     # live journalctl stream
+make restart  # restart ryoku-omi.service
+```
+
+See [docs/architecture.md](docs/architecture.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)

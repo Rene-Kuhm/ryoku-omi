@@ -101,7 +101,9 @@ class SentenceBuffer:
             return emitted
 
         if flush:
-            cleaned = sanitize_for_speech(self._buf, max_chars=max(40, self._max_spoken_chars - self._emitted_chars))
+            cleaned = sanitize_for_speech(
+                self._buf, max_chars=max(40, self._max_spoken_chars - self._emitted_chars)
+            )
             self._buf = ""
             if cleaned:
                 self._emitted_chars += len(cleaned)

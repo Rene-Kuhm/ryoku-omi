@@ -104,9 +104,7 @@ _GS_SWITCH_WS_RE = re.compile(
 _GS_SESSIONS_RE = re.compile(
     r"\b(?:(?:que|cuales|lista|listar|muestra|mostrar)\s+(?:las\s+|los\s+)?(?:sesiones|agentes)\s+(?:tengo\s+)?(?:abiertos?|abiertas?|activos?|activas?)?\s*(?:en|de)?\s*gentle\s*shell|que\s+agentes\s+tengo\s+abiertos)\b"
 )
-_GS_OPEN_SITE_RE = re.compile(
-    r"\b(?:abre|abrir)\s+(.+?)\s+en\s+gentle\s*shell\b"
-)
+_GS_OPEN_SITE_RE = re.compile(r"\b(?:abre|abrir)\s+(.+?)\s+en\s+gentle\s*shell\b")
 
 # YouTube & browser search intents (Rioplatense-friendly: "puedes abrir youtube y busca...", "pon X en youtube")
 _YOUTUBE_AND_SEARCH_RE = re.compile(
@@ -133,8 +131,12 @@ _WORKSPACE_SHORT_RE = re.compile(r"^(?:workspace|escritorio|espacio)\s+(\w+)$")
 _VOL_SET_RE = re.compile(r"\bvolumen\s+(?:al?\s+|en\s+)?(\d{1,3})\s*(?:por\s*ciento|%)?\b")
 _VOL_UP_RE = re.compile(r"\b(?:sube|subi|subir|aumenta|aumentar|mas)\s+(?:el\s+)?volumen\b")
 _VOL_DOWN_RE = re.compile(r"\b(?:baja|bajar|reduce|reducir|menos)\s+(?:el\s+)?volumen\b")
-_MIC_MUTE_OFF_RE = re.compile(r"\b(?:activa|activar|desmutea|desmutear|prende|prender)\s+(?:el\s+)?microfono\b")
-_MIC_MUTE_ON_RE = re.compile(r"\b(?:silencia|silenciar|mutea|mutear|apaga|apagar)\s+(?:el\s+)?microfono\b")
+_MIC_MUTE_OFF_RE = re.compile(
+    r"\b(?:activa|activar|desmutea|desmutear|prende|prender)\s+(?:el\s+)?microfono\b"
+)
+_MIC_MUTE_ON_RE = re.compile(
+    r"\b(?:silencia|silenciar|mutea|mutear|apaga|apagar)\s+(?:el\s+)?microfono\b"
+)
 _MUTE_ON_RE = re.compile(r"\b(?:silencia|silenciar|mutea|mutear|quita\s+el\s+sonido|sin\s+sonido)\b")
 _MUTE_OFF_RE = re.compile(
     r"\b(?:quita\s+el\s+silencio|saca\s+el\s+silencio|desmutea|desmutear|activa\s+el\s+sonido|reactiva\s+el\s+sonido)\b"
@@ -143,8 +145,12 @@ _MUTE_OFF_RE = re.compile(
 _MEDIA_TOGGLE_RE = re.compile(
     r"\b(?:pausa|pausar|reproduce|reproducir|pon\s+pausa|pone\s+pausa|play|reanuda|reanudar)\b(?:\s+(?:la\s+)?(?:musica|video|cancion|audio))?"
 )
-_MEDIA_NEXT_RE = re.compile(r"\b(?:siguiente\s+(?:cancion|tema|pista|video)|cambia\s+de\s+cancion|pasa\s+la\s+cancion)\b")
-_MEDIA_PREV_RE = re.compile(r"\b(?:cancion\s+anterior|tema\s+anterior|pista\s+anterior|anterior\s+cancion)\b")
+_MEDIA_NEXT_RE = re.compile(
+    r"\b(?:siguiente\s+(?:cancion|tema|pista|video)|cambia\s+de\s+cancion|pasa\s+la\s+cancion)\b"
+)
+_MEDIA_PREV_RE = re.compile(
+    r"\b(?:cancion\s+anterior|tema\s+anterior|pista\s+anterior|anterior\s+cancion)\b"
+)
 
 _FULLSCREEN_RE = re.compile(r"\b(?:pantalla\s+completa|fullscreen)\b")
 _FLOAT_RE = re.compile(r"\b(?:ventana\s+flotante|haz\s+flotante|pone\s+flotante)\b")
@@ -164,33 +170,55 @@ _WEATHER_CITY_RE = re.compile(r"\ben\s+([a-z]+(?:\s+[a-z]+){0,2})$")
 # Ryoku full-system intents
 _BRIGHTNESS_UP_RE = re.compile(r"\b(?:sube|subi|subir|aumenta|aumentar|mas)\s+(?:el\s+)?brillo\b")
 _BRIGHTNESS_DOWN_RE = re.compile(r"\b(?:baja|bajar|reduce|reducir|menos)\s+(?:el\s+)?brillo\b")
-_NIGHTLIGHT_ON_RE = re.compile(r"\b(?:activa|activar|prende|prender|pon|pone)\s+(?:el\s+|la\s+)?(?:luz\s+nocturna|filtro\s+azul)\b")
-_NIGHTLIGHT_OFF_RE = re.compile(r"\b(?:desactiva|desactivar|apaga|apagar|quita|saca)\s+(?:el\s+|la\s+)?(?:luz\s+nocturna|filtro\s+azul)\b")
+_NIGHTLIGHT_ON_RE = re.compile(
+    r"\b(?:activa|activar|prende|prender|pon|pone)\s+(?:el\s+|la\s+)?(?:luz\s+nocturna|filtro\s+azul)\b"
+)
+_NIGHTLIGHT_OFF_RE = re.compile(
+    r"\b(?:desactiva|desactivar|apaga|apagar|quita|saca)\s+(?:el\s+|la\s+)?(?:luz\s+nocturna|filtro\s+azul)\b"
+)
 _NIGHTLIGHT_TOGGLE_RE = re.compile(r"\b(?:luz\s+nocturna|filtro\s+azul)\b")
-_GAMEMODE_ON_RE = re.compile(r"\b(?:activa|activar|inicia|iniciar|prende|pon|pone)\s+(?:el\s+)?modo\s+juego\b")
-_GAMEMODE_OFF_RE = re.compile(r"\b(?:desactiva|desactivar|apaga|salir\s+del?|quita|saca)\s+(?:el\s+)?modo\s+juego\b")
+_GAMEMODE_ON_RE = re.compile(
+    r"\b(?:activa|activar|inicia|iniciar|prende|pon|pone)\s+(?:el\s+)?modo\s+juego\b"
+)
+_GAMEMODE_OFF_RE = re.compile(
+    r"\b(?:desactiva|desactivar|apaga|salir\s+del?|quita|saca)\s+(?:el\s+)?modo\s+juego\b"
+)
 _GAMEMODE_TOGGLE_RE = re.compile(r"\bmodo\s+juego\b")
-_CAFFEINE_ON_RE = re.compile(r"\b(?:activa|activar|prende|pon)\s+(?:el\s+)?(?:modo\s+)?(?:cafeina|mantener\s+despierto)|no\s+suspendas\b")
-_CAFFEINE_OFF_RE = re.compile(r"\b(?:desactiva|desactivar|apaga|quita|saca)\s+(?:el\s+)?(?:modo\s+)?cafeina\b")
+_CAFFEINE_ON_RE = re.compile(
+    r"\b(?:activa|activar|prende|pon)\s+(?:el\s+)?(?:modo\s+)?(?:cafeina|mantener\s+despierto)|no\s+suspendas\b"
+)
+_CAFFEINE_OFF_RE = re.compile(
+    r"\b(?:desactiva|desactivar|apaga|quita|saca)\s+(?:el\s+)?(?:modo\s+)?cafeina\b"
+)
 _CAFFEINE_TOGGLE_RE = re.compile(r"\bcafeina\b")
 _BT_ON_RE = re.compile(r"\b(?:activa|activar|prende|prender|enciende|encender)\s+(?:el\s+)?bluetooth\b")
 _BT_OFF_RE = re.compile(r"\b(?:desactiva|desactivar|apaga|apagar)\s+(?:el\s+)?bluetooth\b")
-_SCREENSHOT_RE = re.compile(r"\b(?:captura\s+de\s+pantalla|saca\s+una\s+captura|screenshot|pantallazo)\b")
+_SCREENSHOT_RE = re.compile(
+    r"\b(?:captura\s+de\s+pantalla|saca\s+una\s+captura|screenshot|pantallazo)\b"
+)
 _RECORD_RE = re.compile(r"\b(?:graba|grabar|grabacion\s+de)\s+(?:la\s+)?pantalla\b")
 _OCR_RE = re.compile(r"\b(?:lee\s+el\s+texto\s+de\s+la\s+pantalla|hacer?\s+ocr|escanear?\s+texto)\b")
 _COLOR_PICKER_RE = re.compile(r"\b(?:selector\s+de\s+color|elige\s+un\s+color|color\s+picker)\b")
 _QR_RE = re.compile(r"\b(?:escanea|escanear|lee|leer)\s+(?:un\s+|el\s+)?(?:codigo\s+)?qr\b")
-_SONGREC_RE = re.compile(r"\b(?:que\s+cancion\s+(?:esta\s+)?sonando|identifica\s+(?:esta\s+|la\s+)?cancion|reconoce\s+(?:esta\s+|la\s+)?cancion)\b")
+_SONGREC_RE = re.compile(
+    r"\b(?:que\s+cancion\s+(?:esta\s+)?sonando|identifica\s+(?:esta\s+|la\s+)?cancion|reconoce\s+(?:esta\s+|la\s+)?cancion)\b"
+)
 _RADIO_RE = re.compile(r"\b(?:pon|pone|abre|abri|escuchar?)\s+(?:la\s+)?radio\b")
 _PRESENT_RE = re.compile(r"\bmodo\s+presentacion\b")
 _LOCK_RE = re.compile(r"\b(?:bloquea|bloquear)\s+(?:la\s+)?(?:pantalla|sesion|pc|computadora)\b")
-_SUSPEND_RE = re.compile(r"\b(?:suspende|suspender)\s+(?:la\s+|el\s+)?(?:pc|computadora|equipo|sistema)\b")
-_RELOAD_RYOKU_RE = re.compile(r"\b(?:recarga|recargar|reinicia|reiniciar)\s+(?:el\s+)?(?:ryoku|shell|escritorio)\b")
+_SUSPEND_RE = re.compile(
+    r"\b(?:suspende|suspender)\s+(?:la\s+|el\s+)?(?:pc|computadora|equipo|sistema)\b"
+)
+_RELOAD_RYOKU_RE = re.compile(
+    r"\b(?:recarga|recargar|reinicia|reiniciar)\s+(?:el\s+)?(?:ryoku|shell|escritorio)\b"
+)
 _RESTART_AUDIO_RE = re.compile(r"\b(?:reinicia|reiniciar|arregla|arreglar)\s+(?:el\s+)?audio\b")
 _LAUNCHER_RE = re.compile(r"\b(?:abre|abri|abrir)\s+(?:el\s+)?(?:lanzador|launcher)\b")
 _OVERVIEW_RE = re.compile(r"\b(?:vista\s+general|overview)\b")
 _QUICKSETTINGS_RE = re.compile(r"\b(?:ajustes\s+rapidos|panel\s+rapido|quick\s+settings)\b")
-_HUB_OPEN_RE = re.compile(r"\b(?:abre|abri|abrir)\s+(?:la\s+|los\s+)?(?:configuracion|ajustes|preferencias)(?:\s+de\s+(.+))?$")
+_HUB_OPEN_RE = re.compile(
+    r"\b(?:abre|abri|abrir)\s+(?:la\s+|los\s+)?(?:configuracion|ajustes|preferencias)(?:\s+de\s+(.+))?$"
+)
 _SYSINFO_RE = re.compile(
     r"\b(?:como\s+esta\s+(?:la\s+pc|el\s+sistema|la\s+computadora)|estado\s+del\s+sistema|cuanta\s+ram|cuanto\s+disco|uso\s+de\s+(?:ram|memoria|disco|cpu)|info\s+del\s+sistema)\b"
 )
@@ -357,97 +385,173 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
 
     # Ryoku system toggles & tools
     if _BRIGHTNESS_UP_RE.search(norm):
-        return DesktopAction(kind="ryoku_brightness", argument="up", confirmation_text="Subiendo el brillo.")
+        return DesktopAction(
+            kind="ryoku_brightness", argument="up", confirmation_text="Subiendo el brillo."
+        )
 
     if _BRIGHTNESS_DOWN_RE.search(norm):
-        return DesktopAction(kind="ryoku_brightness", argument="down", confirmation_text="Bajando el brillo.")
+        return DesktopAction(
+            kind="ryoku_brightness", argument="down", confirmation_text="Bajando el brillo."
+        )
 
     if _NIGHTLIGHT_ON_RE.search(norm):
-        return DesktopAction(kind="ryoku_nightlight", argument="on", confirmation_text="Luz nocturna activada.")
+        return DesktopAction(
+            kind="ryoku_nightlight", argument="on", confirmation_text="Luz nocturna activada."
+        )
 
     if _NIGHTLIGHT_OFF_RE.search(norm):
-        return DesktopAction(kind="ryoku_nightlight", argument="off", confirmation_text="Luz nocturna desactivada.")
+        return DesktopAction(
+            kind="ryoku_nightlight", argument="off", confirmation_text="Luz nocturna desactivada."
+        )
 
     if _NIGHTLIGHT_TOGGLE_RE.search(norm):
-        return DesktopAction(kind="ryoku_nightlight", argument="", confirmation_text="Alternando luz nocturna.")
+        return DesktopAction(
+            kind="ryoku_nightlight", argument="", confirmation_text="Alternando luz nocturna."
+        )
 
     if _GAMEMODE_ON_RE.search(norm):
-        return DesktopAction(kind="ryoku_gamemode", argument="start", confirmation_text="Modo juego activado.")
+        return DesktopAction(
+            kind="ryoku_gamemode", argument="start", confirmation_text="Modo juego activado."
+        )
 
     if _GAMEMODE_OFF_RE.search(norm):
-        return DesktopAction(kind="ryoku_gamemode", argument="stop", confirmation_text="Modo juego desactivado.")
+        return DesktopAction(
+            kind="ryoku_gamemode", argument="stop", confirmation_text="Modo juego desactivado."
+        )
 
     if _GAMEMODE_TOGGLE_RE.search(norm):
-        return DesktopAction(kind="ryoku_gamemode", argument="toggle", confirmation_text="Alternando modo juego.")
+        return DesktopAction(
+            kind="ryoku_gamemode", argument="toggle", confirmation_text="Alternando modo juego."
+        )
 
     if _CAFFEINE_ON_RE.search(norm):
-        return DesktopAction(kind="ryoku_caffeine", argument="start", confirmation_text="Modo cafeina activado.")
+        return DesktopAction(
+            kind="ryoku_caffeine", argument="start", confirmation_text="Modo cafeina activado."
+        )
 
     if _CAFFEINE_OFF_RE.search(norm):
-        return DesktopAction(kind="ryoku_caffeine", argument="stop", confirmation_text="Modo cafeina desactivado.")
+        return DesktopAction(
+            kind="ryoku_caffeine", argument="stop", confirmation_text="Modo cafeina desactivado."
+        )
 
     if _CAFFEINE_TOGGLE_RE.search(norm):
-        return DesktopAction(kind="ryoku_caffeine", argument="toggle", confirmation_text="Alternando modo cafeina.")
+        return DesktopAction(
+            kind="ryoku_caffeine", argument="toggle", confirmation_text="Alternando modo cafeina."
+        )
 
     if _BT_ON_RE.search(norm):
-        return DesktopAction(kind="ryoku_bluetooth", argument="on", confirmation_text="Bluetooth encendido.")
+        return DesktopAction(
+            kind="ryoku_bluetooth", argument="on", confirmation_text="Bluetooth encendido."
+        )
 
     if _BT_OFF_RE.search(norm):
-        return DesktopAction(kind="ryoku_bluetooth", argument="off", confirmation_text="Bluetooth apagado.")
+        return DesktopAction(
+            kind="ryoku_bluetooth", argument="off", confirmation_text="Bluetooth apagado."
+        )
 
     if _SCREENSHOT_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|screenshot", confirmation_text="Abriendo captura de pantalla.")
+        return DesktopAction(
+            kind="ryoku_cmd",
+            argument="ryoku-shell|screenshot",
+            confirmation_text="Abriendo captura de pantalla.",
+        )
 
     if _RECORD_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-record", confirmation_text="Alternando grabacion de pantalla.")
+        return DesktopAction(
+            kind="ryoku_cmd",
+            argument="ryoku-cmd-record",
+            confirmation_text="Alternando grabacion de pantalla.",
+        )
 
     if _OCR_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-ocr", confirmation_text="Abriendo lectura de texto en pantalla.")
+        return DesktopAction(
+            kind="ryoku_cmd",
+            argument="ryoku-cmd-ocr",
+            confirmation_text="Abriendo lectura de texto en pantalla.",
+        )
 
     if _COLOR_PICKER_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-color-picker", confirmation_text="Abriendo selector de color.")
+        return DesktopAction(
+            kind="ryoku_cmd",
+            argument="ryoku-cmd-color-picker",
+            confirmation_text="Abriendo selector de color.",
+        )
 
     if _QR_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-qr-scan", confirmation_text="Abriendo escaner QR.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-cmd-qr-scan", confirmation_text="Abriendo escaner QR."
+        )
 
     if _SONGREC_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-songrec", confirmation_text="Identificando la cancion.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-cmd-songrec", confirmation_text="Identificando la cancion."
+        )
 
     if _RADIO_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-radio", confirmation_text="Abriendo la radio.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-cmd-radio", confirmation_text="Abriendo la radio."
+        )
 
     if _PRESENT_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-present", confirmation_text="Alternando modo presentacion.")
+        return DesktopAction(
+            kind="ryoku_cmd",
+            argument="ryoku-cmd-present",
+            confirmation_text="Alternando modo presentacion.",
+        )
 
     if _LOCK_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|lock", confirmation_text="Bloqueando pantalla.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-shell|lock", confirmation_text="Bloqueando pantalla."
+        )
 
     if _SUSPEND_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|suspend", confirmation_text="Suspendiendo el equipo.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-shell|suspend", confirmation_text="Suspendiendo el equipo."
+        )
 
     if _RELOAD_RYOKU_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|reload", confirmation_text="Recargando Ryoku.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-shell|reload", confirmation_text="Recargando Ryoku."
+        )
 
     if _RESTART_AUDIO_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-restart-audio", confirmation_text="Reiniciando el audio.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-restart-audio", confirmation_text="Reiniciando el audio."
+        )
 
     if _LAUNCHER_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|launcher", confirmation_text="Abriendo lanzador.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-shell|launcher", confirmation_text="Abriendo lanzador."
+        )
 
     if _OVERVIEW_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|overview", confirmation_text="Vista general.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-shell|overview", confirmation_text="Vista general."
+        )
 
     if _QUICKSETTINGS_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|quicksettings", confirmation_text="Abriendo ajustes rapidos.")
+        return DesktopAction(
+            kind="ryoku_cmd",
+            argument="ryoku-shell|quicksettings",
+            confirmation_text="Abriendo ajustes rapidos.",
+        )
 
     if m := _HUB_OPEN_RE.search(norm):
         section_raw = (m.group(1) or "").strip()
         section_raw = re.sub(r"^(?:el|la|los|las|ryoku)\s*", "", section_raw).strip()
         if not section_raw or section_raw == "ryoku":
-            return DesktopAction(kind="ryoku_cmd", argument="ryoku-shell|hub|open", confirmation_text="Abriendo configuracion de Ryoku.")
+            return DesktopAction(
+                kind="ryoku_cmd",
+                argument="ryoku-shell|hub|open",
+                confirmation_text="Abriendo configuracion de Ryoku.",
+            )
         if section_raw in RYOKU_HUB_SECTIONS:
             sec, label = RYOKU_HUB_SECTIONS[section_raw]
-            return DesktopAction(kind="ryoku_cmd", argument=f"ryoku-shell|hub|open|{sec}", confirmation_text=f"Abriendo {label}.")
+            return DesktopAction(
+                kind="ryoku_cmd",
+                argument=f"ryoku-shell|hub|open|{sec}",
+                confirmation_text=f"Abriendo {label}.",
+            )
 
     # Hyprland workspaces & windows
     if _WORKSPACE_NEXT_RE.search(norm):
@@ -465,13 +569,17 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
     # Audio & Media
     if m := _VOL_SET_RE.search(norm):
         pct = max(0, min(100, int(m.group(1))))
-        return DesktopAction(kind="volume_set", argument=str(pct), confirmation_text=f"Volumen al {pct} por ciento.")
+        return DesktopAction(
+            kind="volume_set", argument=str(pct), confirmation_text=f"Volumen al {pct} por ciento."
+        )
 
     if _MIC_MUTE_OFF_RE.search(norm):
         return DesktopAction(kind="mic_mute_set", argument="0", confirmation_text="Microfono activado.")
 
     if _MIC_MUTE_ON_RE.search(norm):
-        return DesktopAction(kind="mic_mute_set", argument="1", confirmation_text="Microfono silenciado.")
+        return DesktopAction(
+            kind="mic_mute_set", argument="1", confirmation_text="Microfono silenciado."
+        )
 
     if _MUTE_OFF_RE.search(norm):
         return DesktopAction(kind="mute_set", argument="0", confirmation_text="Sonido activado.")
@@ -501,7 +609,9 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
         return DesktopAction(kind="toggle_floating", argument="", confirmation_text="Ventana flotante.")
 
     if _PIN_RE.search(norm):
-        return DesktopAction(kind="ryoku_cmd", argument="ryoku-cmd-pin", confirmation_text="Ventana fijada.")
+        return DesktopAction(
+            kind="ryoku_cmd", argument="ryoku-cmd-pin", confirmation_text="Ventana fijada."
+        )
 
     if _CLOSE_WIN_RE.search(norm):
         return DesktopAction(kind="close_window", argument="", confirmation_text="Ventana cerrada.")
@@ -511,7 +621,9 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
         target = re.sub(r"^(?:el|la|los|las)\s+", "", m.group(1).strip())
         if target in APP_ALLOWLIST:
             command, label = APP_ALLOWLIST[target]
-            return DesktopAction(kind="launch_app", argument=command, confirmation_text=f"Abriendo {label}.")
+            return DesktopAction(
+                kind="launch_app", argument=command, confirmation_text=f"Abriendo {label}."
+            )
         kb = load_rioplatense_kb()
         if target in kb.web_shortcuts:
             url, label = kb.web_shortcuts[target]

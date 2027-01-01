@@ -207,7 +207,9 @@ async def test_semantic_tool_tag_executes_allowlisted_tool() -> None:
 
 async def test_referential_gentle_shell_delegation_carries_recent_context() -> None:
     fast = _StubFastBrain()
-    fast.recent_context_summary = lambda max_turns=4: "Usuario: Necesito mejorar las respuestas\nOmi: Dale."  # type: ignore[attr-defined]
+    fast.recent_context_summary = lambda max_turns=4: (
+        "Usuario: Necesito mejorar las respuestas\nOmi: Dale."
+    )  # type: ignore[attr-defined]
     gs = _StubGSBrain()
     brain = HybridVoiceBrain(fast_brain=fast, gentle_shell=gs, web_browser=_StubWebBrowser())
 
