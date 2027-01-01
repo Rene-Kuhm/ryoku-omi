@@ -28,9 +28,9 @@ class OmiConfig:
     socket_path: Path = field(default_factory=default_runtime_socket)
     data_dir: Path = field(default_factory=default_data_dir)
     language: str = "es"
-    whisper_model: str = "base"
+    whisper_model: str = "small"
     whisper_compute_type: str = "int8"
-    whisper_cpu_threads: int = 8
+    whisper_cpu_threads: int = 12
     piper_voice: str = "es_AR-daniela-high"
     piper_model_path: Path | None = None
     ollama_url: str = "http://127.0.0.1:11434"
@@ -43,7 +43,7 @@ class OmiConfig:
     sample_rate: int = 16000
     vad_speech_threshold: float = 0.5
     vad_silence_threshold: float = 0.35
-    silence_duration_s: float = 0.48
+    silence_duration_s: float = 0.65
     max_record_s: float = 25.0
     max_wait_for_speech_s: float = 7.0
     rpc_timeout_s: float = 180.0

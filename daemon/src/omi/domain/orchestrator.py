@@ -293,6 +293,7 @@ class OmiOrchestrator:
 
             await self._set_state(AssistantState.TRANSCRIBING)
             text = (await self._stt.transcribe(pcm, language=self._language)).strip()
+            log.info("Active heard: %r", text)
             if self._cancel_event.is_set() or not is_meaningful_utterance(text):
                 await self._set_state(AssistantState.IDLE)
                 return
@@ -327,6 +328,10 @@ class OmiOrchestrator:
             return
 
         while not self._cancel_event.is_set() and self.snapshot.hands_free and not self._shutdown:
+            # Brief echo-settle pause so speaker tail never feeds back into the mic
+            await asyncio.sleep(0.28)
+            if self._cancel_event.is_set():
+                return
             self.snapshot.follow_up_active = True
             self._stop_listen_event = asyncio.Event()
             await self._set_state(AssistantState.LISTENING, partial_reply="")
@@ -341,6 +346,7 @@ class OmiOrchestrator:
 
             await self._set_state(AssistantState.TRANSCRIBING)
             text = (await self._stt.transcribe(pcm, language=self._language)).strip()
+            log.info("Follow-up heard: %r", text)
             if self._cancel_event.is_set() or not is_meaningful_utterance(text):
                 await self._set_state(AssistantState.IDLE)
                 return

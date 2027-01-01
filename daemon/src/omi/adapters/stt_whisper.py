@@ -1,27 +1,52 @@
-"""Local Spanish speech-to-text adapter backed by faster-whisper."""
+"""Local Spanish speech-to-text adapter backed by faster-whisper with hallucination filtering."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 log = logging.getLogger(__name__)
 
-_SPANISH_INITIAL_PROMPT = "Omi. Hola, Omi. Oye, Omi. Asistente Omi en español. Workspace, volumen, Gentle Shell."
+_SPANISH_INITIAL_PROMPT = "Omi. Hola, Omi. Asistente de voz en español."
+
+
+def filter_segments(segments: list[Any]) -> str:
+    """Drop low-confidence, high-compression (repetitive), or no-speech Whisper hallucinations."""
+    accepted: list[str] = []
+    for seg in segments:
+        text = str(getattr(seg, "text", "") or "").strip()
+        if not text:
+            continue
+        no_speech = float(getattr(seg, "no_speech_prob", 0.0) or 0.0)
+        avg_logprob = float(getattr(seg, "avg_logprob", 0.0) or 0.0)
+        comp_ratio = float(getattr(seg, "compression_ratio", 1.0) or 1.0)
+
+        if no_speech > 0.65:
+            log.debug("Dropped segment (no_speech_prob=%.2f): %r", no_speech, text)
+            continue
+        if avg_logprob < -1.05:
+            log.debug("Dropped segment (avg_logprob=%.2f): %r", avg_logprob, text)
+            continue
+        if comp_ratio > 2.2:
+            log.debug("Dropped segment (compression_ratio=%.2f): %r", comp_ratio, text)
+            continue
+        accepted.append(text)
+    return " ".join(accepted).strip()
 
 
 class FasterWhisperSTT:
-    """Pre-warmable CPU int8 Faster-Whisper adapter tuned for low-latency Spanish."""
+    """Pre-warmable CPU int8 Faster-Whisper adapter tuned for accurate Spanish."""
 
     def __init__(
         self,
         *,
         model_size: str = "small",
         compute_type: str = "int8",
-        cpu_threads: int = 8,
+        cpu_threads: int = 12,
         cache_dir: Path | None = None,
     ) -> None:
         self._model_size = model_size
@@ -91,9 +116,11 @@ class FasterWhisperSTT:
                 language=language,
                 vad_filter=False,
                 beam_size=1,
+                temperature=0.0,
+                no_speech_threshold=0.6,
                 condition_on_previous_text=False,
                 initial_prompt=_SPANISH_INITIAL_PROMPT if language == "es" else None,
             )
-            return " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+            return filter_segments(list(segments))
 
         return await asyncio.to_thread(_run)
