@@ -20,7 +20,7 @@ QtObject {
     property string lastUserText: ""
     property string lastAssistantText: ""
     property string errorMessage: ""
-    property string brainMode: "rpc"
+    property string brainMode: "fast"
     property string selectedSessionId: ""
     property bool speakReplies: true
     property bool handsFree: true

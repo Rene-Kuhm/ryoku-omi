@@ -79,6 +79,21 @@ _FULLSCREEN_RE = re.compile(r"\b(?:pantalla\s+completa|fullscreen)\b")
 _FLOAT_RE = re.compile(r"\b(?:ventana\s+flotante|haz\s+flotante|pone\s+flotante)\b")
 _CLOSE_WIN_RE = re.compile(r"\b(?:cierra|cerra|cerrar)\s+(?:esta\s+|la\s+)?ventana\b")
 _LAUNCH_RE = re.compile(r"^(?:abre|abri|abrir|lanza|lanzar|inicia|iniciar)\s+(.+)$")
+_TIME_RE = re.compile(r"\b(?:que\s+hora\s+es|dime\s+la\s+hora|decime\s+la\s+hora)\b")
+_DATE_RE = re.compile(r"\b(?:que\s+dia\s+es|que\s+fecha\s+es)\b")
+
+_NOISE_WORDS = frozenset({"oh", "ah", "eh", "hm", "hmm", "mm", "mmm", "uh", "um", "ok", "si", "no"})
+
+
+def is_meaningful_utterance(text: str) -> bool:
+    """Filter out 1-syllable breath/noise artifacts so they never trigger an LLM turn."""
+    norm = normalize_utterance(text)
+    if len(norm) < 3:
+        return False
+    words = norm.split()
+    if len(words) == 1 and words[0] in _NOISE_WORDS:
+        return False
+    return True
 
 
 def normalize_utterance(text: str) -> str:
@@ -108,6 +123,12 @@ def parse_desktop_action(utterance: str) -> DesktopAction | None:
     # Do not hijack complex multi-clause prompts intended for the coding agent.
     if len(norm.split()) > 10:
         return None
+
+    if _TIME_RE.search(norm):
+        return DesktopAction(kind="time", argument="", confirmation_text="")
+
+    if _DATE_RE.search(norm):
+        return DesktopAction(kind="date", argument="", confirmation_text="")
 
     if _WORKSPACE_NEXT_RE.search(norm):
         return DesktopAction(

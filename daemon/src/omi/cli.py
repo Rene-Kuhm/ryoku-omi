@@ -13,16 +13,46 @@ from pathlib import Path
 
 from omi.adapters.audio_pipewire import PipeWireAudioCapture, PipeWireAudioPlayback
 from omi.adapters.brain_gentle_shell import GentleShellBrain
+from omi.adapters.brain_hybrid import HybridVoiceBrain, OllamaFastBrain
 from omi.adapters.ipc_server import SocketEventBus, UnixIPCServer
 from omi.adapters.stt_whisper import FasterWhisperSTT
 from omi.adapters.tools_hyprland import HyprlandDesktopTools
 from omi.adapters.tts_piper import PiperTTS
 from omi.config import OmiConfig
+from omi.domain.models import AssistantState
 from omi.domain.orchestrator import OmiOrchestrator
 
 
 async def _run_daemon(cfg: OmiConfig) -> None:
     bus = SocketEventBus()
+    loop = asyncio.get_running_loop()
+
+    orchestrator_holder: list[OmiOrchestrator] = []
+
+    def _on_bg_gs_reply(result_text: str) -> None:
+        if not orchestrator_holder:
+            return
+        orch = orchestrator_holder[0]
+
+        async def _announce() -> None:
+            orch.snapshot.last_assistant_text = result_text
+            await bus.publish(
+                {"type": "transcript", "role": "assistant", "text": result_text, "source": "brain"}
+            )
+            if orch.snapshot.state == AssistantState.IDLE:
+                await orch._speak_single(result_text)
+                await orch._set_state(AssistantState.IDLE)
+
+        loop.create_task(_announce())
+
+    brain = HybridVoiceBrain(
+        fast_brain=OllamaFastBrain(
+            base_url=cfg.ollama_url,
+            model=cfg.ollama_model,
+        ),
+        gentle_shell=GentleShellBrain(rpc_timeout_s=cfg.rpc_timeout_s),
+        on_background_reply=_on_bg_gs_reply,
+    )
     orchestrator = OmiOrchestrator(
         audio_capture=PipeWireAudioCapture(
             sample_rate=cfg.sample_rate,
@@ -40,7 +70,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
             cache_dir=cfg.resolved_whisper_cache,
         ),
         tts=PiperTTS(model_path=cfg.resolved_piper_model),
-        brain=GentleShellBrain(rpc_timeout_s=cfg.rpc_timeout_s),
+        brain=brain,
         tools=HyprlandDesktopTools(),
         sink=bus,
         language=cfg.language,
@@ -50,6 +80,7 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         hands_free=cfg.hands_free,
         follow_up_s=cfg.follow_up_s,
     )
+    orchestrator_holder.append(orchestrator)
     server = UnixIPCServer(
         socket_path=cfg.socket_path,
         orchestrator=orchestrator,
@@ -138,7 +169,7 @@ def main_ctl() -> None:
     sess_p.add_argument("session_id", help="Gentle Shell session ID (or 'auto')")
 
     mode_p = sub.add_parser("set-mode")
-    mode_p.add_argument("mode", choices=["rpc", "new_tab"])
+    mode_p.add_argument("mode", choices=["fast", "rpc", "new_tab"])
 
     speak_p = sub.add_parser("set-speak")
     speak_p.add_argument("enabled", choices=["on", "off"])

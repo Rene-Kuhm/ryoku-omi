@@ -17,6 +17,7 @@ from omi.domain.ports import (
     STTPort,
     TTSPort,
 )
+from omi.domain.policy import is_meaningful_utterance
 from omi.domain.speech_text import SentenceBuffer, sanitize_for_speech
 from omi.domain.wake_word import extract_wake_command
 
@@ -37,11 +38,11 @@ class OmiOrchestrator:
         tools: DesktopToolsPort,
         sink: EventSink,
         language: str = "es",
-        brain_mode: str = "rpc",
+        brain_mode: str = "fast",
         session_id: str | None = None,
         speak_replies: bool = True,
         hands_free: bool = True,
-        follow_up_s: float = 6.0,
+        follow_up_s: float = 5.0,
     ) -> None:
         self._capture = audio_capture
         self._playback = audio_playback
@@ -72,9 +73,13 @@ class OmiOrchestrator:
         return self.snapshot.to_dict()
 
     async def warmup(self) -> None:
-        """Pre-load STT and TTS models into memory in parallel."""
+        """Pre-load STT, TTS, and fast Brain models into memory in parallel."""
         try:
-            await asyncio.gather(self._stt.warmup(), self._tts.warmup())
+            tasks = [self._stt.warmup(), self._tts.warmup()]
+            brain_warmup = getattr(self._brain, "warmup", None)
+            if callable(brain_warmup):
+                tasks.append(brain_warmup())
+            await asyncio.gather(*tasks)
             self.snapshot.ready = True
             await self._publish_snapshot()
             log.info("Omi models warmed up and ready")
@@ -132,7 +137,7 @@ class OmiOrchestrator:
         return self.get_snapshot()
 
     async def set_mode(self, mode: str) -> dict[str, Any]:
-        if mode not in ("rpc", "new_tab"):
+        if mode not in ("fast", "rpc", "new_tab"):
             raise ValueError(f"Unsupported brain mode: {mode}")
         self.snapshot.brain_mode = mode
         await self._publish_snapshot()
@@ -290,13 +295,16 @@ class OmiOrchestrator:
 
             await self._set_state(AssistantState.TRANSCRIBING)
             text = (await self._stt.transcribe(pcm, language=self._language)).strip()
-            if self._cancel_event.is_set() or not text:
+            if self._cancel_event.is_set() or not is_meaningful_utterance(text):
                 await self._set_state(AssistantState.IDLE)
                 return
 
             # Strip optional wake prefix if user said "Omi, ..." even after pressing hotkey.
             matched, remainder = extract_wake_command(text)
             utterance = remainder if (matched and remainder) else text
+            if not is_meaningful_utterance(utterance):
+                await self._set_state(AssistantState.IDLE)
+                return
 
             await self._process_utterance(utterance, source="voice")
             if not self._cancel_event.is_set():
@@ -335,12 +343,15 @@ class OmiOrchestrator:
 
             await self._set_state(AssistantState.TRANSCRIBING)
             text = (await self._stt.transcribe(pcm, language=self._language)).strip()
-            if self._cancel_event.is_set() or not text:
+            if self._cancel_event.is_set() or not is_meaningful_utterance(text):
                 await self._set_state(AssistantState.IDLE)
                 return
 
             matched, remainder = extract_wake_command(text)
             utterance = remainder if (matched and remainder) else text
+            if not is_meaningful_utterance(utterance):
+                await self._set_state(AssistantState.IDLE)
+                return
             await self._process_utterance(utterance, source="voice")
 
     async def _capture_active_pcm(self, *, max_wait_s: float | None) -> bytes:

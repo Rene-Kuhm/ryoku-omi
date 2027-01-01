@@ -31,7 +31,7 @@ Item {
         if (root.svc && !root.svc.ready && st === "idle") return "Cargando modelos...";
         if (st === "listening") return (root.svc && root.svc.followUpActive) ? "Te escucho (seguimiento)..." : "Escuchando...";
         if (st === "transcribing") return "Transcribiendo...";
-        if (st === "thinking") return "Pensando en Gentle Shell...";
+        if (st === "thinking") return (root.svc && root.svc.brainMode === "fast") ? "Pensando..." : "Pensando en Gentle Shell...";
         if (st === "speaking") return "Hablando...";
         if (st === "error") return "Error";
         return (root.svc && root.svc.handsFree) ? "En espera ('Omi...')" : "Listo";
@@ -206,18 +206,23 @@ Item {
                     }
                 }
 
-                // Brain mode toggle (RPC vs New Tab)
+                // Brain mode toggle (Fast+GS vs GS RPC vs GS New Tab)
                 Rectangle {
                     height: Math.round(34 * root.s)
                     implicitWidth: modeLabel.implicitWidth + Math.round(18 * root.s)
-                    color: Theme.tileBg
+                    color: (root.svc && root.svc.brainMode === "fast") ? Theme.threadBg : Theme.tileBg
                     border.width: 1
-                    border.color: Theme.border
+                    border.color: (root.svc && root.svc.brainMode === "fast") ? Theme.brand : Theme.border
 
                     Text {
                         id: modeLabel
                         anchors.centerIn: parent
-                        text: (root.svc && root.svc.brainMode === "new_tab") ? "Tab" : "RPC"
+                        text: {
+                            const m = root.svc ? root.svc.brainMode : "fast";
+                            if (m === "fast") return "Rapido+GS";
+                            if (m === "new_tab") return "GS Tab";
+                            return "GS RPC";
+                        }
                         color: Theme.bright
                         font.family: Theme.mono
                         font.pixelSize: Math.round(10 * root.s)
@@ -228,7 +233,9 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (!root.svc) return;
-                            root.svc.setMode(root.svc.brainMode === "rpc" ? "new_tab" : "rpc");
+                            const m = root.svc.brainMode;
+                            const next = m === "fast" ? "rpc" : (m === "rpc" ? "new_tab" : "fast");
+                            root.svc.setMode(next);
                         }
                     }
                 }

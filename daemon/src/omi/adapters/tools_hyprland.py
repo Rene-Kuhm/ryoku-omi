@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime
 
 from omi.domain.models import DesktopAction, ToolResult
 from omi.domain.policy import parse_desktop_action
 
 log = logging.getLogger(__name__)
+
+_SPANISH_DAYS = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo")
+_SPANISH_MONTHS = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
 
 
 def build_command_for_action(action: DesktopAction) -> list[str] | None:
@@ -43,6 +50,26 @@ class HyprlandDesktopTools:
         action = parse_desktop_action(utterance)
         if action is None:
             return None
+
+        if action.kind == "time":
+            now = datetime.now()
+            return ToolResult(
+                handled=True,
+                spoken_reply=f"Son las {now.hour} y {now.minute:02d}.",
+                action_kind="time",
+                ok=True,
+            )
+
+        if action.kind == "date":
+            now = datetime.now()
+            day_name = _SPANISH_DAYS[now.weekday()]
+            month_name = _SPANISH_MONTHS[now.month - 1]
+            return ToolResult(
+                handled=True,
+                spoken_reply=f"Hoy es {day_name} {now.day} de {month_name}.",
+                action_kind="date",
+                ok=True,
+            )
 
         argv = build_command_for_action(action)
         if argv is None:

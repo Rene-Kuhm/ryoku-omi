@@ -28,20 +28,22 @@ class OmiConfig:
     socket_path: Path = field(default_factory=default_runtime_socket)
     data_dir: Path = field(default_factory=default_data_dir)
     language: str = "es"
-    whisper_model: str = "small"
+    whisper_model: str = "base"
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 8
     piper_voice: str = "es_AR-daniela-high"
     piper_model_path: Path | None = None
-    brain_mode: str = "rpc"  # "rpc" | "new_tab"
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "bolt-fast:latest"
+    brain_mode: str = "fast"  # "fast" | "rpc" | "new_tab"
     session_id: str | None = None
     speak_replies: bool = True
     hands_free: bool = True
-    follow_up_s: float = 6.0
+    follow_up_s: float = 5.0
     sample_rate: int = 16000
     vad_speech_threshold: float = 0.5
     vad_silence_threshold: float = 0.35
-    silence_duration_s: float = 0.65
+    silence_duration_s: float = 0.48
     max_record_s: float = 25.0
     max_wait_for_speech_s: float = 7.0
     rpc_timeout_s: float = 180.0
@@ -82,8 +84,12 @@ class OmiConfig:
         if env_piper_path := os.environ.get("OMI_PIPER_MODEL_PATH"):
             cfg.piper_model_path = Path(env_piper_path)
         if env_mode := os.environ.get("OMI_BRAIN_MODE"):
-            if env_mode in ("rpc", "new_tab"):
+            if env_mode in ("fast", "rpc", "new_tab"):
                 cfg.brain_mode = env_mode
+        if env_ollama := os.environ.get("OMI_OLLAMA_MODEL"):
+            cfg.ollama_model = env_ollama
+        if env_ollama_url := os.environ.get("OMI_OLLAMA_URL"):
+            cfg.ollama_url = env_ollama_url
         if env_session := os.environ.get("OMI_SESSION_ID"):
             cfg.session_id = env_session
         if env_hf := os.environ.get("OMI_HANDS_FREE"):
@@ -104,8 +110,12 @@ class OmiConfig:
             cfg.piper_voice = raw["piper_voice"]
         if isinstance(raw.get("piper_model_path"), str):
             cfg.piper_model_path = Path(raw["piper_model_path"])
-        if raw.get("brain_mode") in ("rpc", "new_tab"):
+        if raw.get("brain_mode") in ("fast", "rpc", "new_tab"):
             cfg.brain_mode = raw["brain_mode"]
+        if isinstance(raw.get("ollama_model"), str) and raw["ollama_model"]:
+            cfg.ollama_model = raw["ollama_model"]
+        if isinstance(raw.get("ollama_url"), str) and raw["ollama_url"]:
+            cfg.ollama_url = raw["ollama_url"]
         if isinstance(raw.get("session_id"), str) and raw["session_id"]:
             cfg.session_id = raw["session_id"]
         if isinstance(raw.get("speak_replies"), bool):
