@@ -19,6 +19,7 @@ from omi.adapters.ipc_server import SocketEventBus, UnixIPCServer
 from omi.adapters.stt_whisper import FasterWhisperSTT
 from omi.adapters.tools_hyprland import HyprlandDesktopTools
 from omi.adapters.tts_edge import EdgeNeuralTTS, FallbackTTS
+from omi.adapters.tts_kokoro import KokoroTTS
 from omi.adapters.tts_piper import PiperTTS
 from omi.adapters.tts_supertonic import SupertonicTTS
 from omi.adapters.weather_open_meteo import OpenMeteoWeather
@@ -65,8 +66,19 @@ async def _run_daemon(cfg: OmiConfig) -> None:
         on_background_reply=_on_bg_gs_reply,
     )
     piper_tts = PiperTTS(model_path=cfg.resolved_piper_model)
-    if cfg.tts_backend == "supertonic":
+    if cfg.tts_backend == "kokoro":
         tts: TTSPort = FallbackTTS(
+            primary=KokoroTTS(
+                model_path=cfg.resolved_kokoro_model,
+                voices_path=cfg.resolved_kokoro_voices,
+                voice=cfg.kokoro_voice,
+                language=cfg.language,
+                speed=cfg.kokoro_speed,
+            ),
+            fallback=piper_tts,
+        )
+    elif cfg.tts_backend == "supertonic":
+        tts = FallbackTTS(
             primary=SupertonicTTS(
                 model=cfg.supertonic_model,
                 voice=cfg.supertonic_voice,

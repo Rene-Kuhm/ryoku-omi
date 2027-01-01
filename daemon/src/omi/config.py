@@ -31,7 +31,9 @@ class OmiConfig:
     whisper_model: str = "small"
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 12
-    tts_backend: str = "supertonic"  # "supertonic" | "edge" | "piper"
+    tts_backend: str = "kokoro"  # "kokoro" | "supertonic" | "edge" | "piper"
+    kokoro_voice: str = "em_alex"
+    kokoro_speed: float = 1.05
     supertonic_model: str = "supertonic-3"
     supertonic_voice: str = "M1"  # M1..M5 (male) | F1..F5 (female)
     supertonic_steps: int = 8
@@ -71,6 +73,14 @@ class OmiConfig:
             return self.piper_model_path
         return self.models_dir / "piper" / f"{self.piper_voice}.onnx"
 
+    @property
+    def resolved_kokoro_model(self) -> Path:
+        return self.models_dir / "kokoro" / "kokoro-v1.0.onnx"
+
+    @property
+    def resolved_kokoro_voices(self) -> Path:
+        return self.models_dir / "kokoro" / "voices-v1.0.bin"
+
     @classmethod
     def load(cls, path: Path | None = None) -> OmiConfig:
         cfg = cls()
@@ -88,8 +98,10 @@ class OmiConfig:
         if env_model := os.environ.get("OMI_WHISPER_MODEL"):
             cfg.whisper_model = env_model
         if env_tts := os.environ.get("OMI_TTS_BACKEND"):
-            if env_tts in ("supertonic", "edge", "piper"):
+            if env_tts in ("kokoro", "supertonic", "edge", "piper"):
                 cfg.tts_backend = env_tts
+        if env_kokoro_voice := os.environ.get("OMI_KOKORO_VOICE"):
+            cfg.kokoro_voice = env_kokoro_voice
         if env_st_voice := os.environ.get("OMI_SUPERTONIC_VOICE"):
             cfg.supertonic_voice = env_st_voice
         if env_st_steps := os.environ.get("OMI_SUPERTONIC_STEPS"):
@@ -124,8 +136,12 @@ class OmiConfig:
             cfg.whisper_compute_type = raw["whisper_compute_type"]
         if isinstance(raw.get("whisper_cpu_threads"), int):
             cfg.whisper_cpu_threads = max(1, raw["whisper_cpu_threads"])
-        if raw.get("tts_backend") in ("supertonic", "edge", "piper"):
+        if raw.get("tts_backend") in ("kokoro", "supertonic", "edge", "piper"):
             cfg.tts_backend = raw["tts_backend"]
+        if isinstance(raw.get("kokoro_voice"), str) and raw["kokoro_voice"]:
+            cfg.kokoro_voice = raw["kokoro_voice"]
+        if isinstance(raw.get("kokoro_speed"), (int, float)):
+            cfg.kokoro_speed = float(raw["kokoro_speed"])
         if isinstance(raw.get("supertonic_voice"), str) and raw["supertonic_voice"]:
             cfg.supertonic_voice = raw["supertonic_voice"]
         if isinstance(raw.get("supertonic_steps"), int):

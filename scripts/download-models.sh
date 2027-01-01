@@ -29,5 +29,13 @@ tts.get_voice_style(voice_name='M1')
 print('Supertonic-3 ready')
 "
 
+KOKORO_DIR="$DATA_DIR/models/kokoro"
+mkdir -p "$KOKORO_DIR"
+echo "==> Downloading Kokoro-82M ONNX v1.0 model and voices..."
+curl -fL -C - -o "$KOKORO_DIR/kokoro-v1.0.onnx" \
+  "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
+curl -fL -C - -o "$KOKORO_DIR/voices-v1.0.bin" \
+  "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
+
 echo "==> Models ready:"
 ls -lh "$PIPER_DIR"
