@@ -1,0 +1,26 @@
+# Ryoku Omi — Decoupled Local Voice Assistant
+
+Project root: `/home/tecnodespegue/Projects/ryoku-omi`
+Branch: `feat/omi-voice-assistant`
+
+## Specs
+
+- **S1 — Decoupled architecture:** Separate the Quickshell QML overlay (`plugin/omi/`) from a standalone voice daemon (`daemon/`) communicating over local IPC (`$XDG_RUNTIME_DIR/ryoku-omi.sock` + `omi-ctl` JSONL client). Keep STT, TTS, Brain, Audio, and Desktop Tools behind clean interchangeable ports so OpenAI Realtime or other backends can be plugged in later without touching the UI or state machine.
+- **S2 — Local Spanish voice pipeline (v1):** 100% local Spanish speech-to-text via `faster-whisper` (CPU `int8`, `language="es"`) and text-to-speech via `piper-tts` (Spanish voice model), capturing and playing audio through PipeWire (`pw-record` / `pw-play`) with live RMS level telemetry, automatic silence detection (VAD), and clean cancellation/barge-in.
+- **S3 — Gentle Shell GPUI / Server brain integration:** Default `BrainPort` adapter connects to `gentle-shell-server` (`list --json` and `rpc <id>` using Pi's JSONL RPC protocol with streaming `text_delta` and `agent_settled`), supports switching target session or opening a new tab via `gentle-shell-gpui -p <prompt>`, and strips markdown/code noise before speech synthesis.
+- **S4 — Safe Hyprland & PipeWire desktop tools:** Fast local Spanish intent router with an explicit safety policy allowlist for `hyprctl` (switch workspace, fullscreen, close active window, launch allowlisted apps) and `wpctl` (volume up/down, mute/unmute) without executing arbitrary shell commands from voice.
+- **S5 — Native Ryoku Quickshell plugin & Hyprland toggle:** Plugin manifest + `service/Main.qml` (persistent IPC client) + `content/Widget.qml` (using `Ryoku.PluginKit`, `WaveMeter`, state indicator, live captions/transcript, session selector, manual text input, and listen/stop/cancel controls), loaded via `RYOSTORE_PLUGINS_DIR` drop-in, enabled as `framePopout` in `~/.config/ryoku/plugins.json`, and toggled with `SUPER + D` (`ryoku-shell plugin omi`) in `~/.config/hypr/user.lua`, with a `systemd --user` service (`ryoku-omi.service`) supervising the daemon.
+
+## Tasks
+
+- [x] **T1** (S1, S2, S3, S4) — Build hexagonal voice daemon (`daemon/`), adapters (PipeWire, Faster-Whisper, Piper, Gentle Shell RPC/GPUI, Hyprland/wpctl policy & tools, Unix socket IPC + `omi-ctl`), and unit tests | Route: inline | Commit: recorded on branch
+- [x] **T2** (S2) — Install Python dependencies via `uv` and download local Spanish Faster-Whisper (`small`, `int8`) and Piper (`es_AR-daniela-high`) voice models | Route: inline | Commit: recorded on branch
+- [x] **T3** (S1, S5) — Build Ryoku Quickshell plugin (`plugin/omi/manifest.json`, `service/Main.qml`, `content/Widget.qml`) | Route: inline | Commit: recorded on branch
+- [x] **T4** (S5) — Install `ryoku-omi.service`, `ryoku-shell.service` `RYOSTORE_PLUGINS_DIR` drop-in, enable `omi` in `~/.config/ryoku/plugins.json`, and bind `SUPER + ALT + D` in `~/.config/hypr/user.lua` (preserving Ryoku's `SUPER + D` Maximise bind) | Route: inline | Commit: recorded on branch
+- [x] **T5** (S1-S5) — Verify daemon unit tests (31 passed), IPC round-trip, Piper->Whisper Spanish smoke check, Gentle Shell live session listing, `discover.sh`, live `ryoku-omi.service` / `ryoku-shell.service`, and Hyprland bind | Route: inline | Commit: recorded on branch
+
+## Log
+
+- **L1:** "como podemos incorporar omi como asistente de voz al sistema omarchy ya lo iso"
+- **L2:** "quisiera armar un plugin desacoplado Armar un plugin desacoplado en plugins: separás el overlay QML de un daemon de voz con puertos intercambiables (STT/TTS local o Realtime + bridge a hyprctl y tu agente CLI). Lleva un poco más de trabajo inicial, pero funciona nativo en español, no se rompe con actualizaciones de Omarchy y queda integrado limpio con Ryoku."
+- **L3:** User answers: A1 = "100% local en español (Faster-Whisper + Piper) — gratis, privado y listo para sumar Realtime después"; A2 = "gentle shell gpui"; A3 = "Toggle con atajo en Hyprland (ej. Super + D) vía ryoku-shell plugin".

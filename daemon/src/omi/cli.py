@@ -1,0 +1,150 @@
+"""CLI entrypoints for omi-daemon and omi-ctl."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import signal
+import socket
+import sys
+from pathlib import Path
+
+from omi.adapters.audio_pipewire import PipeWireAudioCapture, PipeWireAudioPlayback
+from omi.adapters.brain_gentle_shell import GentleShellBrain
+from omi.adapters.ipc_server import SocketEventBus, UnixIPCServer
+from omi.adapters.stt_whisper import FasterWhisperSTT
+from omi.adapters.tools_hyprland import HyprlandDesktopTools
+from omi.adapters.tts_piper import PiperTTS
+from omi.config import OmiConfig
+from omi.domain.orchestrator import OmiOrchestrator
+
+
+async def _run_daemon(cfg: OmiConfig) -> None:
+    bus = SocketEventBus()
+    orchestrator = OmiOrchestrator(
+        audio_capture=PipeWireAudioCapture(
+            sample_rate=cfg.sample_rate,
+            silence_threshold=cfg.silence_threshold,
+            silence_duration_s=cfg.silence_duration_s,
+            max_record_s=cfg.max_record_s,
+            max_wait_for_speech_s=cfg.max_wait_for_speech_s,
+        ),
+        audio_playback=PipeWireAudioPlayback(),
+        stt=FasterWhisperSTT(
+            model_size=cfg.whisper_model,
+            compute_type=cfg.whisper_compute_type,
+            cpu_threads=cfg.whisper_cpu_threads,
+            cache_dir=cfg.resolved_whisper_cache,
+        ),
+        tts=PiperTTS(model_path=cfg.resolved_piper_model),
+        brain=GentleShellBrain(rpc_timeout_s=cfg.rpc_timeout_s),
+        tools=HyprlandDesktopTools(),
+        sink=bus,
+        language=cfg.language,
+        brain_mode=cfg.brain_mode,
+        session_id=cfg.session_id,
+        speak_replies=cfg.speak_replies,
+    )
+    server = UnixIPCServer(
+        socket_path=cfg.socket_path,
+        orchestrator=orchestrator,
+        bus=bus,
+    )
+    await server.start()
+    await orchestrator.refresh_sessions()
+
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop_event.set)
+
+    try:
+        await stop_event.wait()
+    finally:
+        await orchestrator.cancel()
+        await server.close()
+
+
+def main_daemon() -> None:
+    parser = argparse.ArgumentParser(description="Run the Ryoku Omi voice assistant daemon")
+    parser.add_argument("--config", type=Path, default=None, help="Path to config.json")
+    parser.add_argument("--debug", action="store_true", help="Enable debug logging")
+    args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.DEBUG if args.debug else logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    cfg = OmiConfig.load(args.config)
+    asyncio.run(_run_daemon(cfg))
+
+
+def _send_ipc(socket_path: Path, payload: dict, *, stream: bool = False) -> int:
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.connect(str(socket_path))
+    except OSError as exc:
+        print(
+            json.dumps({"ok": False, "error": f"daemon unavailable at {socket_path}: {exc}"}),
+            flush=True,
+        )
+        return 1
+
+    try:
+        sock.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+        reader = sock.makefile("r", encoding="utf-8", errors="replace")
+        if stream:
+            for line in reader:
+                line = line.strip()
+                if line:
+                    print(line, flush=True)
+            return 0
+        line = reader.readline().strip()
+        if line:
+            print(line, flush=True)
+        return 0
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        sock.close()
+
+
+def main_ctl() -> None:
+    parser = argparse.ArgumentParser(description="Control and observe the Ryoku Omi daemon")
+    parser.add_argument("--socket", type=Path, default=None, help="Override Unix socket path")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    for simple in ("status", "toggle", "listen", "stop", "cancel", "sessions", "events"):
+        sub.add_parser(simple)
+
+    send_p = sub.add_parser("send")
+    send_p.add_argument("text", nargs="+", help="Text prompt to send directly")
+
+    sess_p = sub.add_parser("set-session")
+    sess_p.add_argument("session_id", help="Gentle Shell session ID (or 'auto')")
+
+    mode_p = sub.add_parser("set-mode")
+    mode_p.add_argument("mode", choices=["rpc", "new_tab"])
+
+    speak_p = sub.add_parser("set-speak")
+    speak_p.add_argument("enabled", choices=["on", "off"])
+
+    args = parser.parse_args()
+    cfg = OmiConfig.load()
+    sock_path = args.socket or cfg.socket_path
+
+    if args.command == "events":
+        sys.exit(_send_ipc(sock_path, {"cmd": "subscribe"}, stream=True))
+    if args.command == "send":
+        sys.exit(_send_ipc(sock_path, {"cmd": "send", "text": " ".join(args.text)}))
+    if args.command == "set-session":
+        sid = None if args.session_id == "auto" else args.session_id
+        sys.exit(_send_ipc(sock_path, {"cmd": "set_session", "session_id": sid}))
+    if args.command == "set-mode":
+        sys.exit(_send_ipc(sock_path, {"cmd": "set_mode", "mode": args.mode}))
+    if args.command == "set-speak":
+        sys.exit(_send_ipc(sock_path, {"cmd": "set_speak", "enabled": args.enabled == "on"}))
+
+    sys.exit(_send_ipc(sock_path, {"cmd": args.command}))

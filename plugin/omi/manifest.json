@@ -1,0 +1,16 @@
+{
+  "id": "omi",
+  "name": "Omi Voice Assistant",
+  "version": "0.1.0",
+  "description": "Local Spanish voice assistant integrated with Ryoku Quickshell and Gentle Shell GPUI",
+  "hosts": ["framePopout"],
+  "defaults": {
+    "host": "framePopout",
+    "framePopout": {
+      "edge": "center",
+      "width": 560,
+      "height": 480,
+      "autoDismiss": false
+    }
+  }
+}

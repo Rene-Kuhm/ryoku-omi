@@ -1,0 +1,33 @@
+# Ryoku Omi
+
+Decoupled local Spanish voice assistant for **Arch + Hyprland (Ryoku) + Quickshell** integrated with **Gentle Shell GPUI / `gentle-shell-server`**.
+
+## Architecture
+
+- **`plugin/omi/` (Quickshell QML):** Thin Ryoku `framePopout` overlay (`Widget.qml` + persistent `service/Main.qml`) using `Ryoku.PluginKit` (`WaveMeter`, `Card`, `MicroLabel`, `Theme`). Communicates exclusively via `omi-ctl` over a local Unix socket (`$XDG_RUNTIME_DIR/ryoku-omi.sock`).
+- **`daemon/` (Python hexagonal core):**
+  - `omi/domain/`: State machine (`idle -> listening -> transcribing -> thinking -> speaking`), clean `Protocol` ports (`AudioCapturePort`, `AudioPlaybackPort`, `STTPort`, `TTSPort`, `BrainPort`, `DesktopToolsPort`), allowlisted Spanish desktop intent policy (`policy.py`), and markdown-to-speech sanitizer (`speech_text.py`).
+  - `omi/adapters/`:
+    - `audio_pipewire.py`: PipeWire `pw-record` capture (16kHz mono s16le, RMS level meter, energy VAD) + `pw-play` playback with instant cancel.
+    - `stt_whisper.py`: Local Spanish STT via `faster-whisper` (`small`, CPU `int8`).
+    - `tts_piper.py`: Local Spanish TTS via `piper-tts` (`es_AR-daniela-high`).
+    - `brain_gentle_shell.py`: `gentle-shell-server list --json` + `gentle-shell-server rpc <id>` (Pi JSONL RPC streaming `text_delta` / `agent_settled` / `abort`) and `gentle-shell-gpui -p <prompt>` for new tabs.
+    - `tools_hyprland.py`: Safe, `shell=False` execution of allowlisted `hyprctl` and `wpctl` actions.
+    - `ipc_server.py`: Owner-only (`0600`) Unix domain socket JSONL server.
+
+## Usage
+
+- **Toggle overlay:** `Super + Alt + D` (runs `ryoku-shell plugin omi`; `Super + D` is Ryoku's default Maximize bind).
+- **CLI control:**
+  - `omi-ctl status`
+  - `omi-ctl toggle | listen | stop | cancel`
+  - `omi-ctl send "revisa los tests"`
+  - `omi-ctl sessions` / `omi-ctl set-session <id|auto>`
+  - `omi-ctl set-mode rpc|new_tab` / `omi-ctl set-speak on|off`
+- **Service management:**
+  - `systemctl --user status ryoku-omi.service`
+  - `journalctl --user -u ryoku-omi.service -f`
+
+## Extending to OpenAI Realtime (or another backend)
+
+Implement `STTPort` / `TTSPort` / `BrainPort` (or a combined realtime adapter) under `daemon/src/omi/adapters/` and select it in `daemon/src/omi/cli.py` without changing `plugin/omi/` or `omi/domain/`.

@@ -1,0 +1,113 @@
+"""Runtime configuration for the Omi voice daemon."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def default_runtime_socket() -> Path:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(runtime_dir) / "ryoku-omi.sock"
+
+
+def default_data_dir() -> Path:
+    data_home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(data_home) / "ryoku-omi"
+
+
+def default_config_path() -> Path:
+    cfg_home = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(cfg_home) / "ryoku-omi" / "config.json"
+
+
+@dataclass(slots=True)
+class OmiConfig:
+    socket_path: Path = field(default_factory=default_runtime_socket)
+    data_dir: Path = field(default_factory=default_data_dir)
+    language: str = "es"
+    whisper_model: str = "small"
+    whisper_compute_type: str = "int8"
+    whisper_cpu_threads: int = 8
+    piper_voice: str = "es_AR-daniela-high"
+    piper_model_path: Path | None = None
+    brain_mode: str = "rpc"  # "rpc" | "new_tab"
+    session_id: str | None = None
+    speak_replies: bool = True
+    sample_rate: int = 16000
+    silence_threshold: float = 0.018
+    silence_duration_s: float = 1.4
+    max_record_s: float = 30.0
+    max_wait_for_speech_s: float = 8.0
+    rpc_timeout_s: float = 180.0
+    whisper_cache_dir: Path | None = None
+
+    @property
+    def models_dir(self) -> Path:
+        return self.data_dir / "models"
+
+    @property
+    def resolved_whisper_cache(self) -> Path:
+        return self.whisper_cache_dir or (self.models_dir / "whisper")
+
+    @property
+    def resolved_piper_model(self) -> Path:
+        if self.piper_model_path is not None:
+            return self.piper_model_path
+        return self.models_dir / "piper" / f"{self.piper_voice}.onnx"
+
+    @classmethod
+    def load(cls, path: Path | None = None) -> "OmiConfig":
+        cfg = cls()
+        cfg_file = path or default_config_path()
+        if cfg_file.is_file():
+            try:
+                raw = json.loads(cfg_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                raw = {}
+            if isinstance(raw, dict):
+                cls._apply_dict(cfg, raw)
+
+        if env_sock := os.environ.get("OMI_SOCKET"):
+            cfg.socket_path = Path(env_sock)
+        if env_model := os.environ.get("OMI_WHISPER_MODEL"):
+            cfg.whisper_model = env_model
+        if env_voice := os.environ.get("OMI_PIPER_VOICE"):
+            cfg.piper_voice = env_voice
+        if env_piper_path := os.environ.get("OMI_PIPER_MODEL_PATH"):
+            cfg.piper_model_path = Path(env_piper_path)
+        if env_mode := os.environ.get("OMI_BRAIN_MODE"):
+            if env_mode in ("rpc", "new_tab"):
+                cfg.brain_mode = env_mode
+        if env_session := os.environ.get("OMI_SESSION_ID"):
+            cfg.session_id = env_session
+        return cfg
+
+    @staticmethod
+    def _apply_dict(cfg: "OmiConfig", raw: dict) -> None:
+        if isinstance(raw.get("language"), str):
+            cfg.language = raw["language"]
+        if isinstance(raw.get("whisper_model"), str):
+            cfg.whisper_model = raw["whisper_model"]
+        if isinstance(raw.get("whisper_compute_type"), str):
+            cfg.whisper_compute_type = raw["whisper_compute_type"]
+        if isinstance(raw.get("whisper_cpu_threads"), int):
+            cfg.whisper_cpu_threads = max(1, raw["whisper_cpu_threads"])
+        if isinstance(raw.get("piper_voice"), str):
+            cfg.piper_voice = raw["piper_voice"]
+        if isinstance(raw.get("piper_model_path"), str):
+            cfg.piper_model_path = Path(raw["piper_model_path"])
+        if raw.get("brain_mode") in ("rpc", "new_tab"):
+            cfg.brain_mode = raw["brain_mode"]
+        if isinstance(raw.get("session_id"), str) and raw["session_id"]:
+            cfg.session_id = raw["session_id"]
+        if isinstance(raw.get("speak_replies"), bool):
+            cfg.speak_replies = raw["speak_replies"]
+        if isinstance(raw.get("silence_threshold"), (int, float)):
+            cfg.silence_threshold = float(raw["silence_threshold"])
+        if isinstance(raw.get("silence_duration_s"), (int, float)):
+            cfg.silence_duration_s = float(raw["silence_duration_s"])
+        if isinstance(raw.get("max_record_s"), (int, float)):
+            cfg.max_record_s = float(raw["max_record_s"])
