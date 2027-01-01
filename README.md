@@ -9,9 +9,9 @@ Decoupled local Spanish voice assistant for **Arch + Hyprland (Ryoku) + Quickshe
   - `omi/domain/`: State machine (`idle -> listening -> transcribing -> thinking -> speaking`), clean `Protocol` ports (`AudioCapturePort`, `AudioPlaybackPort`, `STTPort`, `TTSPort`, `BrainPort`, `DesktopToolsPort`), allowlisted Spanish desktop intent policy (`policy.py`), and markdown-to-speech sanitizer (`speech_text.py`).
   - `omi/adapters/`:
     - `audio_pipewire.py`: PipeWire `pw-record` capture (16kHz mono s16le, RMS level meter, energy VAD) + `pw-play` playback with instant cancel.
-    - `stt_whisper.py`: Local Spanish STT via `faster-whisper` (`small`, CPU `int8`).
-    - `tts_piper.py`: Local Spanish TTS via `piper-tts` (`es_AR-daniela-high`).
-    - `brain_gentle_shell.py`: `gentle-shell-server list --json` + `gentle-shell-server rpc <id>` (Pi JSONL RPC streaming `text_delta` / `agent_settled` / `abort`) and `gentle-shell-gpui -p <prompt>` for new tabs.
+    - `stt_whisper.py`: Local Spanish STT via `faster-whisper` (`base`, CPU `int8`, ~220ms warm).
+    - `tts_piper.py`: Local Spanish TTS via `piper-tts` (`es_AR-daniela-high`, ~167ms warm, sentence-streaming).
+    - `brain_hybrid.py` + `brain_gentle_shell.py`: Two-tier brain — `fast` mode answers conversational speech in <500ms via local Ollama (`bolt-fast:latest`, ~88ms TTFT) and delegates coding/workspace tasks asynchronously to `gentle-shell-server` RPC / `gentle-shell-gpui -p <prompt>`; `rpc` and `new_tab` modes talk directly to Gentle Shell.
     - `tools_hyprland.py`: Safe, `shell=False` execution of allowlisted `hyprctl` and `wpctl` actions.
     - `ipc_server.py`: Owner-only (`0600`) Unix domain socket JSONL server.
 
